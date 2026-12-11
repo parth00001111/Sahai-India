@@ -107,3 +107,13 @@ export async function revokeOrganisationInvitation(id) {
     throw new Error(apiErrorMessage(error, 'Unable to revoke this invitation.'), { cause: error })
   }
 }
+
+export async function getMyTeamInvitations(signal) {
+  const { data } = await apiClient.get('/organization-invitations', { signal })
+  return data.data
+}
+
+export async function acceptTeamInvitation(token) {
+  const { data } = await apiClient.post(`/organization-invitations/${encodeURIComponent(token)}/accept`)
+  return data.data
+}

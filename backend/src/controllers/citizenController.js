@@ -1,10 +1,19 @@
 import crypto from "node:crypto";
 import prisma from "../../PrismaClient.js";
+import { verifyComplaintPhoto } from "../services/complaintPhoto.js";
+import { matchingDepartments } from "../services/departmentInbox.js";
 import { routeComplaint } from "../services/complaintRoutingService.js";
 import { validateIndianLocation } from "../services/locationService.js";
 import { createComplaintSchema } from "../validation/citizenValidation.js";
 
 const complaintSelect = {
+  proof: { select: { reportId: true } },
+  targetOrg: { select: { id: true, name: true } },
+  acceptedOrg: { select: { id: true, name: true } },
+  questions: {
+    orderBy: { createdAt: "asc" },
+    select: { id: true, question: true, answer: true, organization: { select: { id: true, name: true } } },
+  },
   id: true,
   reference: true,
   title: true,
@@ -105,8 +114,10 @@ export const createComplaint = async (req, res) => {
   }
 
   const { description, category, ...input } = result.data;
+  let proof;
   let verifiedLocation;
   try {
+    proof = await verifyComplaintPhoto(req.file, input);
     verifiedLocation = await validateIndianLocation(input);
   } catch (error) {
     return res.status(error.statusCode || 400).json({ success: false, message: error.message, data: null });
@@ -114,13 +125,22 @@ export const createComplaint = async (req, res) => {
 
   try {
     const routing = routeComplaint(category, verifiedLocation);
+    const departments = await matchingDepartments(prisma, category, verifiedLocation);
+    const target = departments.find(department => department.id === input.targetOrgId);
+    if (input.targetOrgId && !target) return res.status(400).json({ message: "The selected department no longer matches this category and location." });
+    if (departments.length && !target) return res.status(400).json({ message: "Select a receiving department for this complaint." });
     const complaint = await prisma.report.create({
       data: {
         userId: req.user.userId,
         reference: createReference(),
         title: input.title,
+        // Older clients did not disclose publication when collecting complaint details.
+        publicTitle: input.publishTitle === undefined ? null
+          : input.publishTitle ? input.title : `${category[0].toUpperCase()}${category.slice(1)} complaint`,
+        proof: { create: proof },
+        targetOrgId: target?.id,
         category: routing.category,
-        routedDepartment: routing.department,
+        routedDepartment: target?.name || routing.department,
         jurisdiction: routing.jurisdiction,
         rawText: description,
         address: input.address,
@@ -139,7 +159,7 @@ export const createComplaint = async (req, res) => {
 
     return res.status(201).json({
       success: true,
-      message: `Complaint recorded and routed to ${routing.department}`,
+      message: target ? `Complaint sent to ${target.name}` : `Complaint recorded for ${routing.department}; awaiting a matching local organisation.`,
       data: complaint,
     });
   } catch (error) {

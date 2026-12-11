@@ -193,6 +193,9 @@ model Organization {
   members     OrgMember[]
   services    Service[]
   invitations OrgInvitation[]
+  acceptedReports Report[] @relation("AcceptedReports")
+  directedReports Report[] @relation("DirectedReports")
+  complaintQuestions ComplaintQuestion[]
   tasks       OrgTask[]
 
   @@map("organizations")
@@ -205,6 +208,8 @@ model OrgTask {
   createdById        String
   title              String
   description        String
+  reportId           String?
+  report             Report? @relation(fields: [reportId], references: [id], onDelete: SetNull)
   complaintReference String?
   complaintCategory  String?
   routedDepartment   String?
@@ -232,6 +237,7 @@ model OrgTask {
   assignedTo   User         @relation("AssignedOrgTasks", fields: [assignedToId], references: [id])
   createdBy    User         @relation("CreatedOrgTasks", fields: [createdById], references: [id])
 
+  @@unique([reportId, assignedToId])
   @@index([orgId, status])
   @@index([assignedToId, status])
   @@map("org_tasks")
@@ -339,6 +345,14 @@ model Report {
   reference       String?      @unique
   title           String?
   category        String?
+  targetOrgId     String?
+  targetOrg       Organization? @relation("DirectedReports", fields: [targetOrgId], references: [id], onDelete: Restrict)
+  proof           ComplaintPhoto?
+  acceptedOrgId   String?
+  acceptedOrg     Organization? @relation("AcceptedReports", fields: [acceptedOrgId], references: [id], onDelete: SetNull)
+  questions       ComplaintQuestion[]
+  tasks           OrgTask[]
+  publicTitle     String?
   routedDepartment String?
   jurisdiction    String?
   rawText         String
@@ -363,6 +377,7 @@ model Report {
 
   @@index([userId, createdAt])
   @@index([status, category])
+  @@index([targetOrgId])
   @@map("reports")
 }
 
@@ -434,4 +449,29 @@ model Outcome {
   referral Referral @relation(fields: [referralId], references: [id])
 
   @@map("outcomes")
+}
+
+model ComplaintQuestion {
+  id           String       @id @default(uuid())
+  reportId     String
+  orgId        String
+  question     String
+  answer       String?
+  createdAt    DateTime     @default(now())
+  answeredAt   DateTime?
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  report       Report       @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId, orgId])
+  @@map("complaint_questions")
+}
+
+model ComplaintPhoto {
+  reportId  String @id
+  report    Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  jpeg      Bytes
+  latitude  Float
+  longitude Float
+
+  @@map("complaint_photos")
 }

@@ -90,7 +90,7 @@ export const createOrg = async (req, res) => {
   if (!result.success) {
     return res.status(400).json({
       success: false,
-      message: result.error,
+      message: result.error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).join(" "),
       data: null,
     });
   }
@@ -337,74 +337,31 @@ export const addOrgMember = async (req, res) => {
       });
     }
 
-    const targetUser = await prisma.user.findUnique({ where: { email } });
-
-    if (!targetUser) {
-      const invitation = await prisma.orgInvitation.upsert({
-        where: {
-          orgId_email: {
-            orgId: adminMembership.orgId,
-            email,
-          },
-        },
-        update: {
-          role: memberRole,
-          token: crypto.randomBytes(32).toString("hex"),
-          status: "pending",
-          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-          acceptedAt: null,
-        },
-        create: {
-          orgId: adminMembership.orgId,
-          email,
-          role: memberRole,
-          token: crypto.randomBytes(32).toString("hex"),
-          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-        },
-      });
-
-      return res.status(201).json({
-        success: true,
-        message: "Invitation created. Share the secure link with this team member",
-        data: { kind: "invitation", ...invitation },
-      });
-    }
-
-    if (targetUser.userType !== "org_staff") {
-      return res.status(409).json({
-        success: false,
-        message: "This email belongs to a citizen account. Ask the user to register with another email as organisation staff",
-        data: null,
-      });
-    }
-
-    const existingMembership = await prisma.orgMember.findUnique({
-      where: { userId: targetUser.id },
+    const target = await prisma.user.findUnique({
+      where: { email },
+      select: { userType: true, orgMembers: { select: { id: true }, take: 1 } },
     });
-
-    if (existingMembership) {
-      return res.status(409).json({
-        success: false,
-        message: "This user is already part of an organisation",
-        data: null,
-      });
+    if (target && target.userType !== "org_staff") {
+      return res.status(409).json({ message: "Team invitations require an organisation staff account." });
     }
-
-    const newMember = await prisma.orgMember.create({
-      data: {
-        orgId: adminMembership.orgId,
-        userId: targetUser.id,
-        role: memberRole,
-      },
-      include: {
-        user: { select: { id: true, email: true, phone: true } },
-      },
+    if (target?.orgMembers.length) {
+      return res.status(409).json({ message: "This account already belongs to an organisation." });
+    }
+    const now = new Date();
+    const details = {
+      role: memberRole,
+      token: crypto.randomBytes(32).toString("hex"),
+      expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
+      createdAt: now,
+    };
+    const invitation = await prisma.orgInvitation.upsert({
+      where: { orgId_email: { orgId: adminMembership.orgId, email } },
+      update: { ...details, status: "pending", acceptedAt: null },
+      create: { ...details, orgId: adminMembership.orgId, email },
     });
-
     return res.status(201).json({
-      success: true,
-      message: "Member added to organisation",
-      data: { kind: "member", ...newMember },
+      success: true, message: "Invitation created. The recipient can now accept it.",
+      data: { kind: "invitation", ...invitation },
     });
   } catch (err) {
     if (err?.code === "P2002") {
@@ -528,7 +485,7 @@ export const updateOrganizationVerification = async (req, res) => {
     });
   }
 
-  const { status } = req.body || {};
+  const { status, previousStatus } = req.body || {};
   if (!["pending", "verified", "rejected"].includes(status)) {
     return res.status(400).json({
       success: false,
@@ -537,9 +494,13 @@ export const updateOrganizationVerification = async (req, res) => {
     });
   }
 
+  if (previousStatus !== undefined && !["pending", "verified", "rejected"].includes(previousStatus)) {
+    return res.status(400).json({ message: "Invalid previous verification status." });
+  }
+
   try {
     const organization = await prisma.organization.update({
-      where: { id: req.params.id },
+      where: { id: req.params.id, verificationStatus: previousStatus },
       data: {
         verificationStatus: status,
         verifiedBy: status === "verified" ? req.user.userId : null,
@@ -553,6 +514,7 @@ export const updateOrganizationVerification = async (req, res) => {
     });
   } catch (err) {
     if (err?.code === "P2025") {
+      if (previousStatus !== undefined) return res.status(409).json({ message: "This application has changed or is no longer available. Refresh the list before reviewing it again." });
       return res.status(404).json({
         success: false,
         message: "Organisation not found",
@@ -582,6 +544,7 @@ export const getAllOrg = async (req, res) => {
   try {
     const organizations = await prisma.organization.findMany({
       where: { verificationStatus: "verified" },
+      omit: { registrationCertUrl: true, panDocUrl: true, addressProofUrl: true, authLetterUrl: true },
     });
 
     return res.status(200).json({
@@ -618,10 +581,12 @@ export const getOrganizationInvitation = async (req, res) => {
       });
     }
 
+    const account = await prisma.user.findUnique({ where: { email: invitation.email }, select: { id: true } });
     return res.status(200).json({
       success: true,
       message: "Organisation invitation is valid",
       data: {
+        hasAccount: Boolean(account),
         email: invitation.email,
         role: invitation.role,
         expiresAt: invitation.expiresAt,
@@ -650,17 +615,11 @@ export const revokeOrganizationInvitation = async (req, res) => {
       return res.status(403).json({ success: false, message: "Only the organisation admin can revoke invitations", data: null });
     }
 
-    const invitation = await prisma.orgInvitation.findFirst({
+    const revoked = await prisma.orgInvitation.updateMany({
       where: { id: req.params.id, orgId: adminMembership.orgId, status: "pending" },
-    });
-    if (!invitation) {
-      return res.status(404).json({ success: false, message: "Pending invitation not found", data: null });
-    }
-
-    await prisma.orgInvitation.update({
-      where: { id: invitation.id },
       data: { status: "revoked" },
     });
+    if (!revoked.count) return res.status(404).json({ message: "Pending invitation not found." });
     return res.status(200).json({ success: true, message: "Invitation revoked", data: null });
   } catch (err) {
     return res.status(500).json({ success: false, message: "Unable to revoke invitation: " + err.message, data: null });

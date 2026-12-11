@@ -2,12 +2,19 @@ import { useEffect, useMemo, useState } from 'react'
 import logo from '../assets/sahai-india-logo.png'
 import { closeCitizenComplaint, createCitizenComplaint, getCitizenDashboard } from '../services/citizenApi.js'
 import { signOut } from '../services/authApi.js'
+import { CitizenQuestion } from './ComplaintFollowUp.jsx'
+import ComplaintBoard from './ComplaintBoard.jsx'
+import ProofPhotoPicker from './ProofPhotoPicker.jsx'
+import { proofPinDistance } from '../services/proofPhoto.js'
+import ComplaintDestination from './ComplaintDestination.jsx'
+import ComplaintPhotoLink from './ComplaintPhotoLink.jsx'
 import LocationPicker from './LocationPicker.jsx'
 
 const navItems = [
   ['overview', 'Overview'],
   ['file', 'File a complaint'],
   ['complaints', 'My complaints'],
+  ['public', 'Public complaints'],
   ['services', 'Find services'],
   ['help', 'Help & safety'],
 ]
@@ -16,6 +23,7 @@ const icons = {
   overview: 'M4 4h6v6H4zM14 4h6v10h-6zM4 14h6v6H4zM14 18h6v2h-6z',
   file: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z',
   complaints: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h6',
+  public: 'M3 4h18v16H3zM6 9h12M6 14h8',
   services: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-5',
   help: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 1-1 1.7M12 17h.01',
 }
@@ -30,7 +38,7 @@ const categories = [
 
 const categoryLabel = Object.fromEntries(categories)
 const blankComplaint = {
-  title: '', category: '', description: '', severity: 'medium', address: '', city: '',
+  title: '', publishTitle: false, category: '', description: '', severity: 'medium', address: '', city: '',
   district: '', state: '', pincode: '', postOffice: '', lat: '', lng: '', locationSource: '',
 }
 const inputClass = 'w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-navy focus:ring-4 focus:ring-blue-100'
@@ -66,6 +74,9 @@ function ComplaintCard({ complaint, onClose, closing = false }) {
       <p className="sm:col-span-2"><strong className="text-slate-700">Routed to:</strong> <span className="text-slate-500">{complaint.routedDepartment || 'Routing pending'}{complaint.jurisdiction ? ` · ${complaint.jurisdiction}` : ''}</span></p>
       {complaint.address && <p className="sm:col-span-2"><strong className="text-slate-700">Location:</strong> <span className="text-slate-500">{[complaint.address, complaint.city, complaint.pincode].filter(Boolean).join(', ')}</span></p>}
     </div>
+    <ComplaintPhotoLink report={complaint} workspace="citizen" />
+    {complaint.acceptedOrg && <p className="mt-3 text-sm font-bold text-green-800">Accepted by {complaint.acceptedOrg.name}</p>}
+    {complaint.questions?.map(question => <CitizenQuestion key={question.id} reportId={complaint.id} question={question} canReply={!['closed', 'resolved'].includes(complaint.status) && (!complaint.acceptedOrg || complaint.acceptedOrg.id === question.organization.id)} />)}
     {!['closed', 'resolved'].includes(complaint.status) && <div className="mt-4 flex justify-end"><button type="button" disabled={closing} onClick={() => onClose(complaint)} className="text-xs font-bold text-slate-500 hover:text-red-700 disabled:opacity-50">{closing ? 'Closing…' : 'Close complaint'}</button></div>}
   </article>
 }
@@ -106,15 +117,27 @@ function Overview({ data, onNavigate, onClose, closingId }) {
 
 function ComplaintForm({ onCreated }) {
   const [form, setForm] = useState(blankComplaint)
+  const [photo, setPhoto] = useState(null)
+  const [proofError, setProofError] = useState('')
+  const distance = proofPinDistance(photo?.location, form.lat, form.lng)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
   const change = ({ target }) => setForm((current) => ({ ...current, [target.name]: target.value }))
   const submit = async (event) => {
-    event.preventDefault(); setSaving(true); setError('')
+    event.preventDefault()
+    if (!photo?.location || distance > 500) {
+      setProofError(photo?.checking ? 'Wait for the photo location check to finish.' : 'Choose a geotagged proof photo to continue.')
+      document.getElementById('complaint-proof')?.focus()
+      return
+    }
+    setSaving(true); setError('')
     try {
+      const fields = new FormData(event.currentTarget)
       const complaintPayload = {
+        targetOrgId: fields.get('targetOrgId') || undefined,
         title: form.title,
+        publishTitle: form.publishTitle,
         category: form.category,
         description: form.description,
         severity: form.severity,
@@ -127,7 +150,7 @@ function ComplaintForm({ onCreated }) {
         lat: form.lat,
         lng: form.lng,
       }
-      const complaint = await createCitizenComplaint(complaintPayload)
+      const complaint = await createCitizenComplaint(complaintPayload, photo.file)
       setForm(blankComplaint)
       onCreated(complaint)
     } catch (requestError) {
@@ -146,7 +169,11 @@ function ComplaintForm({ onCreated }) {
         <label><span className="mb-2 block text-sm font-bold text-slate-700">Urgency *</span><select required name="severity" value={form.severity} onChange={change} className={inputClass}><option value="low">Low — minor inconvenience</option><option value="medium">Medium — affects several people</option><option value="high">High — serious community impact</option><option value="critical">Critical — immediate risk</option></select></label>
         <label className="sm:col-span-2"><span className="mb-2 block text-sm font-bold text-slate-700">Short title *</span><input required name="title" minLength="2" maxLength="140" value={form.title} onChange={change} placeholder="Overflowing waste near the main market" className={inputClass} /></label>
         <label className="sm:col-span-2"><span className="mb-2 flex justify-between text-sm font-bold text-slate-700"><span>What is happening? *</span><span className="text-xs font-medium text-slate-400">{form.description.length}/3000</span></span><textarea required name="description" minLength="2" maxLength="3000" rows="5" value={form.description} onChange={change} placeholder="Explain when the problem started, who is affected, and any immediate risk." className={inputClass} /></label>
+        <label className="sm:col-span-2 text-sm text-slate-700"><input type="checkbox" checked={form.publishTitle} onChange={(event) => setForm({ ...form, publishTitle: event.target.checked })} /> Include my title on the public complaints board</label>
+        <p className="sm:col-span-2 text-sm text-slate-600">Everyone can see your complaint category, PIN code, district, reference and status. Matching verified organisations can read the title and description. The investigating team receives the work address and map location. Leave personal details out of a public title.</p>
+        <ProofPhotoPicker photo={photo} distance={distance} disabled={saving} requiredError={proofError} onChange={next => { setPhoto(next); setProofError(''); setError('') }} />
         <LocationPicker value={form} onChange={(location) => setForm((current) => ({ ...current, ...location }))} title="Verify the complaint location" addressLabel="Street address and landmark" />
+        {form.category && form.postOffice && form.lat && form.lng && <ComplaintDestination key={[form.category, form.pincode, form.lat, form.lng].join('|')} category={form.category} pincode={form.pincode} lat={form.lat} lng={form.lng} />}
         {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 sm:col-span-2">{error}</p>}
         <div className="flex flex-col gap-3 border-t border-slate-100 pt-5 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs leading-5 text-slate-500">Do not include passwords, bank details, or highly sensitive personal information.</p><button className="shrink-0 rounded-xl bg-india-green px-6 py-3 text-sm font-bold text-white disabled:opacity-50">{saving ? 'Submitting safely…' : 'Submit complaint'}</button></div>
       </fieldset>
@@ -168,6 +195,24 @@ export default function CitizenDashboard({ user, onExit }) {
     getCitizenDashboard().then((result) => { if (!cancelled) setData(result) }).catch((requestError) => { if (!cancelled) setError(requestError.message) }).finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [])
+
+  useEffect(() => {
+    if (active !== 'complaints') return
+    let cancelled = false
+    let timer
+    async function refresh() {
+      try {
+        const result = await getCitizenDashboard()
+        if (!cancelled) setData(result)
+      } catch (requestError) {
+        if (!cancelled) setError(requestError.message)
+      } finally {
+        if (!cancelled) timer = setTimeout(refresh, 30000)
+      }
+    }
+    refresh()
+    return () => { cancelled = true; clearTimeout(timer) }
+  }, [active])
 
   const filteredServices = useMemo(() => {
     if (!data) return []
@@ -192,7 +237,7 @@ export default function CitizenDashboard({ user, onExit }) {
 
   const created = (complaint) => {
     setData((current) => ({ ...current, complaints: [complaint, ...current.complaints] }))
-    setSuccess(`Complaint ${complaint.reference} was recorded and routed to ${complaint.routedDepartment}.`)
+    setSuccess(complaint.targetOrg ? `Complaint ${complaint.reference} was sent to ${complaint.targetOrg.name}.` : `Complaint ${complaint.reference} was recorded for ${complaint.routedDepartment}. Awaiting a matching local department.`)
     setActive('complaints')
   }
 
@@ -212,6 +257,7 @@ export default function CitizenDashboard({ user, onExit }) {
       <main className="min-w-0 flex-1 p-4 pb-24 sm:p-7 sm:pb-24 lg:p-9 lg:pb-9">
         {(success || error) && <div role={error ? 'alert' : 'status'} className={`mb-5 flex items-start justify-between gap-4 rounded-xl border px-4 py-3 text-sm font-semibold ${error ? 'border-red-200 bg-red-50 text-red-700' : 'border-green-200 bg-green-50 text-green-800'}`}><span>{error || success}</span><button onClick={() => { setError(''); setSuccess('') }}>×</button></div>}
         {active === 'overview' && <Overview data={data} onNavigate={setActive} onClose={closeComplaint} closingId={closingId} />}
+        {active === 'public' && <ComplaintBoard />}
         {active === 'file' && <ComplaintForm onCreated={created} />}
         {active === 'complaints' && <section><div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-extrabold uppercase tracking-[.18em] text-orange-700">Track progress</p><h1 className="mt-2 text-3xl font-extrabold text-navy">My complaints</h1><p className="mt-2 text-sm text-slate-500">References, routing, location, and current status in one place.</p></div><button onClick={() => setActive('file')} className="rounded-xl bg-navy px-5 py-3 text-sm font-bold text-white">+ New complaint</button></div><div className="mt-6 grid gap-4">{data.complaints.map((item) => <ComplaintCard key={item.id} complaint={item} onClose={closeComplaint} closing={closingId === item.id} />)}{!data.complaints.length && <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center"><h2 className="font-extrabold text-navy">No complaints yet</h2><p className="mt-2 text-sm text-slate-500">Your submitted reports will appear here.</p></div>}</div></section>}
         {active === 'services' && <section><p className="text-xs font-extrabold uppercase tracking-[.18em] text-orange-700">Trusted support</p><h1 className="mt-2 text-3xl font-extrabold text-navy">Find services</h1><p className="mt-2 text-sm text-slate-500">Browse active support from verified partner organisations.</p><input type="search" value={serviceQuery} onChange={(event) => setServiceQuery(event.target.value)} placeholder="Search by service, category, organisation, or area" className={`${inputClass} mt-6 max-w-2xl`} /><div className="mt-6 grid gap-5 xl:grid-cols-2">{filteredServices.map((service) => <ServiceCard key={service.id} service={service} />)}{!filteredServices.length && <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500 xl:col-span-2">No matching active services found.</div>}</div></section>}

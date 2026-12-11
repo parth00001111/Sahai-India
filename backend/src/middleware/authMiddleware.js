@@ -1,3 +1,4 @@
+import { temporaryAdminExpiry } from "../services/temporaryAdmin.js";
 import jwt from "jsonwebtoken";
 import dotenv from "dotenv";
 
@@ -19,7 +20,14 @@ export const verifyToken = (req, res, next) => {
             process.env.JWT_SECRET
         );
 
-        req.user = decoded;
+        if (decoded.temporaryAdmin === true) {
+            if (!temporaryAdminExpiry(decoded.userId)) {
+                return res.status(401).json({ success: false, message: "Temporary admin access ended. Sign in again." });
+            }
+            req.user = { ...decoded, userType: "platform_admin" };
+        } else {
+            req.user = decoded;
+        }
 
         next();
 

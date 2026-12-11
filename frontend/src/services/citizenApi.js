@@ -14,10 +14,14 @@ export const getCitizenDashboard = () => request(
   'Unable to load your citizen dashboard.',
 )
 
-export const createCitizenComplaint = (complaint) => request(
-  () => apiClient.post('/citizen/complaints', complaint),
-  'Unable to file your complaint right now.',
-)
+export function createCitizenComplaint(complaint, proof) {
+  const payload = new FormData()
+  for (const [key, value] of Object.entries(complaint)) {
+    if (value != null) payload.append(key, value)
+  }
+  payload.append('proof', proof)
+  return request(() => apiClient.post('/citizen/complaints', payload), 'Unable to file your complaint right now.')
+}
 
 export const closeCitizenComplaint = (id) => request(
   () => apiClient.patch(`/citizen/complaints/${id}/close`),

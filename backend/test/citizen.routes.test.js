@@ -11,7 +11,10 @@ test("citizen routes require authentication and expose dashboard and complaint a
 
   assert.deepEqual(surface, [
     { path: "/dashboard", methods: ["get"] },
+    { path: "/departments", methods: ["get"] },
+    { path: "/complaints/:id/proof", methods: ["get"] },
     { path: "/complaints", methods: ["post"] },
     { path: "/complaints/:id/close", methods: ["patch"] },
+    { path: "/complaints/:id/questions/:questionId/answer", methods: ["post"] },
   ]);
 });

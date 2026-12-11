@@ -20,6 +20,8 @@ const requiredText = (label, maxLength) => z
   .max(maxLength, `${label} cannot exceed ${maxLength} characters`);
 
 export const createComplaintSchema = z.object({
+  targetOrgId: z.uuid().optional(),
+  publishTitle: z.preprocess(value => value === "true" ? true : value === "false" ? false : value, z.boolean().optional()),
   title: requiredText("Complaint title", 140),
   category: z.enum(COMPLAINT_CATEGORIES, { message: "Select a valid complaint category" }),
   description: requiredText("Complaint details", 3000),

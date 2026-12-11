@@ -1,6 +1,8 @@
 import { useId, useState } from 'react'
 import logo from '../assets/sahai-india-logo.png'
 import { createOrganisation } from '../services/organisationApi.js'
+import { getOnboardingError } from '../services/onboardingValidation.js'
+import TeamInvitations from './TeamInvitations.jsx'
 import LocationPicker from './LocationPicker.jsx'
 
 const organisationTypes = [
@@ -11,7 +13,7 @@ const legalStructures = [
   ['ngo_trust', 'NGO / Trust'], ['section8', 'Section 8 company'], ['society', 'Registered society'],
   ['govt_body', 'Government body'], ['social_enterprise', 'Social enterprise'], ['other', 'Other'],
 ]
-const focusAreas = ['Education', 'Healthcare', 'Women & child welfare', 'Livelihoods', 'Disaster relief', 'Elder care', 'Environment', 'Legal aid']
+import { focusAreas } from '../services/organisationFocusAreas.js'
 
 const initialForm = {
   organisationName: '', organisationType: '', legalStructure: '', registrationNumber: '', yearEstablished: '',
@@ -79,14 +81,8 @@ function OrganisationOnboarding({ user, onBack, onComplete }) {
 
   const handleSubmit = async (event) => {
     event.preventDefault()
-    const requiredFields = ['organisationName', 'organisationType', 'legalStructure', 'registrationNumber', 'yearEstablished', 'description', 'contactName', 'designation', 'email', 'phone', 'address', 'city', 'district', 'state', 'pincode', 'postOffice', 'lat', 'lng', 'serviceAreas']
-    if (requiredFields.some((field) => !String(form[field]).trim())) return setError('Please complete all fields marked with an asterisk.')
-    if (!/^\S+@\S+\.\S+$/.test(form.email)) return setError('Enter a valid official email address.')
-    if (!/^\d{10}$/.test(form.phone)) return setError('Enter a valid 10-digit contact number.')
-    if (!/^\d{6}$/.test(form.pincode)) return setError('Enter a valid 6-digit PIN code.')
-    if (!form.focusAreas.length) return setError('Select at least one focus area.')
-    if (!form.registrationCertificate || !form.panDocument) return setError('Add the registration certificate and PAN document.')
-    if (!form.declaration) return setError('Please confirm the declaration before submitting.')
+    const validationError = getOnboardingError(form)
+    if (validationError) return setError(validationError)
 
     setSaving(true)
     setError('')
@@ -149,6 +145,7 @@ function OrganisationOnboarding({ user, onBack, onComplete }) {
       </aside>
 
       <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+        <TeamInvitations onJoined={onComplete} />
         <div className="rounded-2xl border border-blue-100 bg-blue-50 px-5 py-4 text-sm leading-6 text-navy"><strong>Partner application.</strong> Complete this form to submit your organisation and verification documents to Sahai India.</div>
 
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">

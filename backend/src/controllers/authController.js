@@ -3,20 +3,23 @@ import jwt from "jsonwebtoken";
 import dotenv from "dotenv";
 
 import { signupSchema, signinSchema } from "../validation/authValidation.js";
+import { acceptTeamInvitation } from "./teamInvitationController.js";
+import { temporaryAdminExpiry } from "../services/temporaryAdmin.js";
 import prisma from "../../PrismaClient.js";
 
 dotenv.config();
 
-const generateToken = (user) => {
+const generateToken = (user, temporaryExpiry = 0) => {
   return jwt.sign(
     {
       userId: user.id,
       email: user.email,
       phone: user.phone,
       userType: user.userType,
+      ...(temporaryExpiry ? { temporaryAdmin: true } : {}),
     },
     process.env.JWT_SECRET,
-    { expiresIn: "7d" }
+    { expiresIn: temporaryExpiry ? Math.min(7 * 86400, temporaryExpiry - Math.floor(Date.now() / 1000)) : "7d" }
   );
 };
 
@@ -116,20 +119,7 @@ export const signup = async (req, res) => {
         },
       });
 
-      if (invitation) {
-        await tx.orgMember.create({
-          data: {
-            orgId: invitation.orgId,
-            userId: createdUser.id,
-            role: invitation.role,
-          },
-        });
-        await tx.orgInvitation.update({
-          where: { id: invitation.id },
-          data: { status: "accepted", acceptedAt: new Date() },
-        });
-      }
-
+      if (invitation) await acceptTeamInvitation(tx, inviteToken, createdUser);
       return createdUser;
     });
 
@@ -142,6 +132,7 @@ export const signup = async (req, res) => {
       data: newUser,
     });
   } catch (err) {
+    if (err.statusCode) return res.status(err.statusCode).json({ message: err.message });
     // The pre-check above improves the common response, while this also covers
     // two signup requests racing each other before either insert completes.
     if (err?.code === "P2002") {
@@ -200,7 +191,8 @@ export const signin = async (req, res) => {
       });
     }
 
-    const token = generateToken(userExist);
+    const temporaryExpiry = userExist.userType === "platform_admin" ? 0 : temporaryAdminExpiry(userExist.id);
+    const token = generateToken(userExist, temporaryExpiry);
 
 
     return res.cookie("token", token, cookieOptions).json({
@@ -210,7 +202,7 @@ export const signin = async (req, res) => {
         token,
         id: userExist.id,
         email: userExist.email,
-        userType: userExist.userType,
+        userType: temporaryExpiry ? "platform_admin" : userExist.userType,
       },
     });
   } catch (err) {

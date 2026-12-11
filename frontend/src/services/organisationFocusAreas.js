@@ -1,0 +1,1 @@
+export const focusAreas = ['Education', 'Healthcare', 'Women & child welfare', 'Livelihoods', 'Disaster relief', 'Elder care', 'Environment', 'Legal aid', 'Sanitation', 'Roads', 'Water supply', 'Electricity', 'Food support', 'Shelter', 'Public safety', 'General civic issues']

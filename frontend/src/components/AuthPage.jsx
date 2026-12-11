@@ -1,3 +1,4 @@
+import TeamInvitations from './TeamInvitations.jsx'
 import { useState } from 'react'
 import logo from '../assets/sahai-india-logo.png'
 import { signIn, signUp } from '../services/authApi.js'
@@ -10,7 +11,7 @@ const emptyForm = {
   userType: 'citizen',
 }
 
-function AuthPage({ initialMode, onBack, onOrganisationOnboarding, onCitizenDashboard, invitation }) {
+function AuthPage({ initialMode, onBack, onOrganisationOnboarding, onCitizenDashboard, invitation, onJoined }) {
   const [mode, setMode] = useState(initialMode)
   const [form, setForm] = useState(() => invitation ? { ...emptyForm, email: invitation.email, userType: 'org_staff' } : emptyForm)
   const [showPassword, setShowPassword] = useState(false)
@@ -28,7 +29,7 @@ function AuthPage({ initialMode, onBack, onOrganisationOnboarding, onCitizenDash
 
   const switchMode = (nextMode) => {
     setMode(nextMode)
-    setForm(emptyForm)
+    setForm(invitation ? { ...emptyForm, email: invitation.email, userType: 'org_staff' } : emptyForm)
     setError('')
     setSuccess(null)
   }
@@ -60,6 +61,10 @@ function AuthPage({ initialMode, onBack, onOrganisationOnboarding, onCitizenDash
 
       const user = result.data || {}
       sessionStorage.setItem('sahai-user', JSON.stringify({ id: user.id, email: user.email, userType: user.userType }))
+      if (user.userType === 'platform_admin') {
+        window.location.assign('/admin')
+        return
+      }
       setSuccess({ message: result.message || (isSignup ? 'Account created successfully.' : 'Signed in successfully.'), user, isSignup })
     } catch (requestError) {
       setError(requestError.message)
@@ -78,6 +83,7 @@ function AuthPage({ initialMode, onBack, onOrganisationOnboarding, onCitizenDash
         <h1 className="mt-3 font-serif text-3xl font-bold text-navy">Welcome to Sahai India</h1>
         <p className="mt-3 leading-7 text-slate-600">{success.message}</p>
         {success.user?.email && <p className="mt-2 text-sm font-semibold text-slate-500">{success.user.email}</p>}
+        {isOrganisation && !success.isSignup && <TeamInvitations invitation={invitation} onJoined={onJoined} />}
         <button onClick={() => isOrganisation ? onOrganisationOnboarding?.(success.user) : onCitizenDashboard?.(success.user)} className="mt-8 w-full rounded-xl bg-navy px-5 py-3.5 font-bold text-white transition hover:bg-blue-950">{isOrganisation ? (success.isSignup ? 'Complete organisation onboarding' : 'Open organisation workspace') : 'Open citizen dashboard'}</button>
       </section>
     </main>
@@ -107,12 +113,12 @@ function AuthPage({ initialMode, onBack, onOrganisationOnboarding, onCitizenDash
           <div className="mb-8 lg:hidden"><img src={logo} alt="Sahai India" className="h-16 w-16 object-contain" /></div>
           <p className="text-xs font-extrabold uppercase tracking-[.2em] text-orange-700">{invitation ? 'Organisation invitation' : isSignup ? 'Join the network' : 'Welcome back'}</p>
           <h1 className="mt-3 font-serif text-3xl font-bold text-navy sm:text-4xl">{invitation ? `Join ${invitation.organization.name}` : isSignup ? 'Create your account' : 'Sign in to Sahai India'}</h1>
-          <p className="mt-3 leading-7 text-slate-600">{invitation ? `Create your secure account to join as ${invitation.role}.` : isSignup ? 'Register as a citizen or organisation staff member.' : 'Enter your registered details to continue.'}</p>
+          <p className="mt-3 leading-7 text-slate-600">{invitation ? (isSignup ? `Create your account and accept the ${invitation.role} invitation.` : `Sign in to review the ${invitation.role} invitation.`) : isSignup ? 'Register as a citizen or organisation staff member.' : 'Enter your registered details to continue.'}</p>
 
-          {!invitation && <div className="mt-7 grid grid-cols-2 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Authentication mode">
+          <div className="mt-7 grid grid-cols-2 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Authentication mode">
             <button type="button" onClick={() => switchMode('login')} className={`rounded-lg px-4 py-2.5 text-sm font-bold transition ${!isSignup ? 'bg-white text-navy shadow-sm' : 'text-slate-500 hover:text-navy'}`}>Log in</button>
             <button type="button" onClick={() => switchMode('signup')} className={`rounded-lg px-4 py-2.5 text-sm font-bold transition ${isSignup ? 'bg-white text-navy shadow-sm' : 'text-slate-500 hover:text-navy'}`}>Sign up</button>
-          </div>}
+          </div>
 
           {invitation && <div className="mt-6 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800"><strong>{invitation.email}</strong><span className="mt-1 block text-xs">This invitation expires {new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(invitation.expiresAt))}.</span></div>}
 
@@ -129,7 +135,7 @@ function AuthPage({ initialMode, onBack, onOrganisationOnboarding, onCitizenDash
 
             {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700">{error}</div>}
 
-            <button type="submit" disabled={loading} className="w-full rounded-xl border border-navy bg-navy px-5 py-3.5 font-bold text-white shadow-md transition-all duration-300 hover:-translate-y-0.5 hover:border-orange-200 hover:bg-gradient-to-r hover:from-saffron hover:via-white hover:to-india-green hover:text-navy disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0">{loading ? 'Please wait…' : isSignup ? 'Create account' : 'Log in securely'}</button>
+            <button type="submit" disabled={loading} className="w-full rounded-xl border border-navy bg-navy px-5 py-3.5 font-bold text-white shadow-md transition-all duration-300 hover:-translate-y-0.5 hover:border-orange-200 hover:bg-gradient-to-r hover:from-saffron hover:via-white hover:to-india-green hover:text-navy disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0">{loading ? 'Please wait…' : isSignup ? (invitation ? 'Create account and accept invitation' : 'Create account') : 'Log in securely'}</button>
           </form>
 
           {!invitation && <p className="mt-6 text-center text-sm text-slate-500">{isSignup ? 'Already registered?' : 'New to Sahai India?'} <button type="button" onClick={() => switchMode(isSignup ? 'login' : 'signup')} className="font-bold text-orange-700 hover:underline">{isSignup ? 'Log in' : 'Create an account'}</button></p>}

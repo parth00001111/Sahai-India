@@ -20,6 +20,7 @@ const focusAreaEnum = z.enum([
   "Elder care",
   "Environment",
   "Legal aid",
+  "Sanitation", "Roads", "Water supply", "Electricity", "Food support", "Shelter", "Public safety", "General civic issues",
 ]);
 
 export const createOrganizationSchema = z.object({
