@@ -92,6 +92,39 @@ export const getOrganizationServices = async (req, res) => {
   }
 };
 
+export const getPublicOrganizationServices = async (_req, res) => {
+  try {
+    const services = await prisma.service.findMany({
+      where: {
+        isActive: true,
+        organization: { verificationStatus: "verified" },
+      },
+      include: {
+        ...serviceInclude,
+        organization: {
+          select: {
+            id: true,
+            name: true,
+            city: true,
+            state: true,
+            contactPhone: true,
+            website: true,
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Verified organisation services fetched successfully",
+      data: services,
+    });
+  } catch (error) {
+    return logAndSendServerError(res, "Unable to fetch public organisation services", error);
+  }
+};
+
 export const getOrganizationService = async (req, res) => {
   try {
     const membership = await getMembership(req.user.userId);

@@ -159,10 +159,7 @@ function App() {
     setCitizenUser(null)
   }
 
-  if (citizenUser) return <CitizenDashboard user={citizenUser} onExplore={(section) => {
-    setCitizenUser(null)
-    window.setTimeout(() => document.getElementById(section)?.scrollIntoView({ behavior: 'smooth' }), 0)
-  }} onSignOut={closeCitizenDashboard} />
+  if (citizenUser) return <CitizenDashboard user={citizenUser} onSignOut={closeCitizenDashboard} />
   if (showDashboard && dashboardOrganisation) return dashboardOrganisation.currentUserRole === 'staff'
     ? <OrganisationStaffDashboard organisation={dashboardOrganisation} onBack={() => setShowDashboard(false)} />
     : <OrganisationDashboard organisation={dashboardOrganisation} onBack={() => setShowDashboard(false)} onRefresh={refreshDashboard} />
