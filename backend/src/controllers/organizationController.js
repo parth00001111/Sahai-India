@@ -72,12 +72,24 @@ export const createOrg = async (req, res) => {
     });
   }
 
+  let parsedFocusAreas = body.focusAreas;
+  if (typeof parsedFocusAreas === "string") {
+    try {
+      parsedFocusAreas = JSON.parse(parsedFocusAreas);
+    } catch {
+      return res.status(400).json({
+        success: false,
+        message: "Focus areas must be a valid list",
+        data: null,
+      });
+    }
+  }
+
   const bodyWithUrls = {
     ...body,
     beneficiariesCount: body.beneficiariesCount ? Number(body.beneficiariesCount) : undefined,
     yearEstablished: body.yearEstablished ? Number(body.yearEstablished) : undefined,
-    focusAreas:
-      typeof body.focusAreas === "string" ? JSON.parse(body.focusAreas) : body.focusAreas,
+    focusAreas: parsedFocusAreas,
     registrationCertUrl: fileUrls.registrationCertificate,
     panDocUrl: fileUrls.panDocument,
     addressProofUrl: fileUrls.addressProof,
@@ -90,7 +102,8 @@ export const createOrg = async (req, res) => {
   if (!result.success) {
     return res.status(400).json({
       success: false,
-      message: result.error,
+      message: result.error.issues[0]?.message || "Organisation details are invalid",
+      errors: result.error.issues,
       data: null,
     });
   }
@@ -462,7 +475,15 @@ export const updateOrganization = async (req, res) => {
     }
 
     if (updateData.focusAreas && typeof updateData.focusAreas === "string") {
-      updateData.focusAreas = JSON.parse(updateData.focusAreas);
+      try {
+        updateData.focusAreas = JSON.parse(updateData.focusAreas);
+      } catch {
+        return res.status(400).json({
+          success: false,
+          message: "Focus areas must be a valid list",
+          data: null,
+        });
+      }
     }
     if (updateData.beneficiariesCount) {
       updateData.beneficiariesCount = Number(updateData.beneficiariesCount);
@@ -473,7 +494,8 @@ export const updateOrganization = async (req, res) => {
     if (!result.success) {
       return res.status(400).json({
         success: false,
-        message: result.error,
+        message: result.error.issues[0]?.message || "Organisation details are invalid",
+        errors: result.error.issues,
         data: null,
       });
     }
@@ -594,6 +616,40 @@ export const getAllOrg = async (req, res) => {
     return res.status(502).json({
       success: false,
       message: err.message,
+      data: null,
+    });
+  }
+};
+
+export const getPublicOrganizations = async (_req, res) => {
+  try {
+    const organizations = await prisma.organization.findMany({
+      where: { verificationStatus: "verified" },
+      select: {
+        id: true,
+        name: true,
+        type: true,
+        description: true,
+        city: true,
+        state: true,
+        focusAreas: true,
+        website: true,
+        contactPhone: true,
+        logoUrl: true,
+      },
+      orderBy: { name: "asc" },
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Verified organisations fetched successfully",
+      data: organizations,
+    });
+  } catch (err) {
+    console.error("Unable to fetch public organisations:", err.message);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to load verified organisations right now",
       data: null,
     });
   }

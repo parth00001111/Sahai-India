@@ -10,7 +10,7 @@ async function getData(path, fallback) {
 }
 
 export const getVerifiedOrganisations = () => getData(
-  '/organizations',
+  '/organizations/public',
   'Unable to load verified organisations.',
 )
 

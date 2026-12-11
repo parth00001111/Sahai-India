@@ -15,8 +15,8 @@ app.use(cors({ origin: true, credentials: true }));
 app.use(express.json());
 app.use(cookieParser());
 app.use("/api/v1", authRoute);
-app.use("/api/v1/organizations/services", serviceRoute);
 app.use("/api/v1", orgRoute);
+app.use("/api/v1/organizations/services", serviceRoute);
 
 app.get("/", (req, res) => {
     res.json({

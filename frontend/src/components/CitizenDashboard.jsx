@@ -9,27 +9,33 @@ const shortcuts = [
 function CitizenDashboard({ user, onSignOut }) {
   const [catalogue, setCatalogue] = useState({ organisations: [], services: [] })
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [errors, setErrors] = useState({})
   const [activeView, setActiveView] = useState('organisations')
   const email = user?.email || 'Citizen account'
 
   const loadCatalogue = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const [organisations, services] = await Promise.all([
-        getVerifiedOrganisations(),
-        getPublicServices(),
-      ])
-      setCatalogue({ organisations, services })
-    } catch (requestError) {
-      setError(requestError.message)
-    } finally {
-      setLoading(false)
-    }
+    const results = await Promise.allSettled([
+      getVerifiedOrganisations(),
+      getPublicServices(),
+    ])
+    const [organisations, services] = results
+    setCatalogue({
+      organisations: organisations.status === 'fulfilled' ? organisations.value : [],
+      services: services.status === 'fulfilled' ? services.value : [],
+    })
+    setErrors({
+      ...(organisations.status === 'rejected' ? { organisations: organisations.reason.message } : {}),
+      ...(services.status === 'rejected' ? { services: services.reason.message } : {}),
+    })
+    setLoading(false)
   }, [])
 
   useEffect(() => { loadCatalogue() }, [loadCatalogue])
+  const retryCatalogue = () => {
+    setLoading(true)
+    setErrors({})
+    loadCatalogue()
+  }
 
   return <main className="min-h-screen bg-[#f7f9fc] text-slate-900">
     <header className="border-b border-slate-200 bg-white">
@@ -73,7 +79,7 @@ function CitizenDashboard({ user, onSignOut }) {
           </div>
         </div>
         {loading ? <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">Loading verified organisations and services…</div>
-          : error ? <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800"><p>{error}</p><button onClick={loadCatalogue} className="mt-3 rounded-lg bg-navy px-4 py-2 font-bold text-white">Try again</button></div>
+          : errors[activeView] ? <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800"><p>{errors[activeView]}</p><button onClick={retryCatalogue} className="mt-3 rounded-lg bg-navy px-4 py-2 font-bold text-white">Try again</button></div>
             : activeView === 'organisations' ? <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">{catalogue.organisations.length ? catalogue.organisations.map((org) => <article key={org.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><h3 className="font-extrabold text-navy">{org.name}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{org.description || 'Verified Sahai India partner organisation.'}</p><p className="mt-3 text-xs font-semibold text-slate-500">{[org.city, org.state].filter(Boolean).join(', ') || 'Location not listed'}</p>{org.website && <a href={org.website} target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm font-bold text-blue-800 underline">Organisation website ↗</a>}</article>) : <EmptyDirectory label="No verified organisations are listed yet." />}</div>
               : <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">{catalogue.services.length ? catalogue.services.map((service) => <article key={service.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-start justify-between gap-3"><h3 className="font-extrabold text-navy">{service.name}</h3><span className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-bold text-green-800">{service.category?.name || 'Support'}</span></div><p className="mt-2 text-sm leading-6 text-slate-600">{service.description}</p><p className="mt-3 text-sm font-semibold text-slate-700">{service.organization?.name}</p><p className="mt-1 text-xs text-slate-500">{[service.organization?.city, service.organization?.state].filter(Boolean).join(', ') || service.serviceArea}</p>{service.contactPhone && <a href={`tel:${service.contactPhone}`} className="mt-3 inline-block text-sm font-bold text-blue-800 underline">Contact service</a>}</article>) : <EmptyDirectory label="No active services are listed yet." />}</div>}
       </section>

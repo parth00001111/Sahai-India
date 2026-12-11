@@ -1,6 +1,7 @@
 import {
   createOrg,
   getAllOrg,
+  getPublicOrganizations,
   getMyOrganization,
   updateOrganization,
   updateOrganizationVerification,
@@ -19,9 +20,12 @@ import {
   uploadOrganizationTaskProof,
 } from "../controllers/organizationTaskController.js";
 import { getPincodeDetails, reverseLocation } from "../controllers/locationController.js";
+import { getPublicOrganizationServices } from "../controllers/serviceController.js";
 
 const routes = new Router();
 
+routes.get("/organizations/public", getPublicOrganizations);
+routes.get("/organizations/services/public", getPublicOrganizationServices);
 routes.get("/locations/pincode/:pincode", verifyToken, getPincodeDetails);
 routes.get("/locations/reverse", verifyToken, reverseLocation);
 

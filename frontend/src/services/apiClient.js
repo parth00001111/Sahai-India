@@ -10,7 +10,10 @@ const apiClient = axios.create({
 
 function validationMessage(data) {
   const message = data?.message
-  const issue = message?.issues?.[0]?.message || data?.errors?.issues?.[0]?.message
+  const errors = data?.errors
+  const issue = message?.issues?.[0]?.message
+    || (Array.isArray(errors) ? errors[0]?.message : errors?.issues?.[0]?.message)
+    || data?.error?.issues?.[0]?.message
   if (typeof issue === 'string') return issue
   return typeof message === 'string' ? message : null
 }

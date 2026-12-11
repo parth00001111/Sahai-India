@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import logo from './assets/sahai-india-logo.png'
 import modiPoster from './assets/sahai-india-modi-poster.png'
 import yogiPoster from './assets/sahai-india-yogi-poster.png'
@@ -8,6 +8,7 @@ import OrganisationDashboard from './components/OrganisationDashboard.jsx'
 import OrganisationStaffDashboard from './components/OrganisationStaffDashboard.jsx'
 import CitizenDashboard from './components/CitizenDashboard.jsx'
 import { signOut } from './services/authApi.js'
+import { getVerifiedOrganisations } from './services/citizenApi.js'
 import { getMyOrganisation, getOrganisationInvitation } from './services/organisationApi.js'
 
 const slides = [
@@ -16,15 +17,6 @@ const slides = [
   { tag: 'Seva • Sahyog • Samarthan', title: 'Support that reaches every Indian', text: 'Discover trusted organisations, public services, and community programmes—all in one helpful place.', gradient: 'from-orange-100 via-white to-green-100', dark: false },
   { tag: 'Community first', title: 'Find the right help, closer to home', text: 'Connect with organisations working across health, education, livelihoods, women’s safety, and disaster relief.', gradient: 'from-[#0a3472] via-[#12509a] to-[#138808]', dark: true },
   { tag: 'Together for India', title: 'Turn compassion into meaningful action', text: 'Volunteer, support a cause, or help someone discover services that can make a lasting difference.', gradient: 'from-[#138808] via-[#e3a51d] to-[#f97316]', dark: true },
-]
-
-const organisations = [
-  ['HE', 'Health & Emergency', 'Medical support and relief', 'bg-rose-50 text-rose-700'],
-  ['ED', 'Education Network', 'Learning and scholarships', 'bg-amber-50 text-amber-700'],
-  ['WR', 'Women & Rights', 'Safety and empowerment', 'bg-purple-50 text-purple-700'],
-  ['SK', 'Skills India Partners', 'Training and livelihoods', 'bg-blue-50 text-blue-700'],
-  ['DR', 'Disaster Response', 'Rapid community assistance', 'bg-orange-50 text-orange-700'],
-  ['EC', 'Elder Care Alliance', 'Dignity and daily support', 'bg-emerald-50 text-emerald-700'],
 ]
 
 const testimonials = [
@@ -102,6 +94,9 @@ function App() {
     } catch { return null }
   })
   const [workspaceError, setWorkspaceError] = useState('')
+  const [publicOrganisations, setPublicOrganisations] = useState([])
+  const [organisationsLoading, setOrganisationsLoading] = useState(true)
+  const [organisationsError, setOrganisationsError] = useState('')
   const [invitation, setInvitation] = useState(null)
   useEffect(() => { const id = setInterval(() => setSlide((n) => (n + 1) % slides.length), 6500); return () => clearInterval(id) }, [])
   useEffect(() => {
@@ -111,6 +106,17 @@ function App() {
       .then((details) => { setInvitation({ ...details, token }); setAuthMode('signup') })
       .catch((error) => setWorkspaceError(error.message))
   }, [])
+  const loadPublicOrganisations = useCallback(async () => {
+    try { setPublicOrganisations(await getVerifiedOrganisations()) }
+    catch (error) { setOrganisationsError(error.message) }
+    finally { setOrganisationsLoading(false) }
+  }, [])
+  useEffect(() => { loadPublicOrganisations() }, [loadPublicOrganisations])
+  const retryPublicOrganisations = () => {
+    setOrganisationsLoading(true)
+    setOrganisationsError('')
+    loadPublicOrganisations()
+  }
   const move = (n) => setSlide((current) => (current + n + slides.length) % slides.length)
 
   const openOnboarding = async (user = null) => {
@@ -205,7 +211,12 @@ function App() {
         </div>
       </section>
 
-      <section id="organisations" className="bg-white px-4 py-20 sm:px-6 lg:px-8 lg:py-28"><div className="mx-auto max-w-7xl"><Heading label="Our network" title="Help, powered by partnership" text="Explore NGOs, civil-society groups, and public-service organisations working together for people across India."/><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{organisations.map(([initials,name,detail,color]) => <a key={name} href="#connect" className="group flex items-center gap-4 rounded-2xl border border-slate-200 p-5 shadow-sm transition hover:-translate-y-1 hover:border-orange-200 hover:shadow-lg"><span className={`grid h-14 w-14 shrink-0 place-items-center rounded-xl text-sm font-extrabold ${color}`}>{initials}</span><span className="flex-1"><strong className="block text-navy">{name}</strong><span className="mt-1 block text-sm text-slate-500">{detail}</span></span><span className="text-xl text-slate-300 group-hover:text-saffron">→</span></a>)}</div><div className="mt-8 text-center"><button className="rounded-lg border border-slate-300 px-6 py-3 text-sm font-bold text-navy hover:border-navy hover:bg-blue-50">View all organisations</button></div></div></section>
+      <section id="organisations" className="bg-white px-4 py-20 sm:px-6 lg:px-8 lg:py-28"><div className="mx-auto max-w-7xl"><Heading label="Our network" title="Help, powered by partnership" text="Browse verified organisations and contact them directly for support."/>
+        {organisationsLoading ? <p className="rounded-2xl border border-slate-200 bg-slate-50 p-8 text-center text-sm text-slate-600">Loading verified organisations…</p>
+          : organisationsError ? <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-6 text-center text-sm text-red-800"><p>{organisationsError}</p><button onClick={retryPublicOrganisations} className="mt-3 rounded-lg bg-navy px-4 py-2 font-bold text-white">Try again</button></div>
+            : publicOrganisations.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{publicOrganisations.map((org) => <article key={org.id} className="rounded-2xl border border-slate-200 p-5 shadow-sm"><div className="flex items-center gap-4">{org.logoUrl ? <img src={org.logoUrl} alt="" className="h-14 w-14 rounded-xl object-contain"/> : <span className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-green-50 font-extrabold text-green-800">{org.name.slice(0, 2).toUpperCase()}</span>}<div className="min-w-0"><strong className="block truncate text-navy">{org.name}</strong><span className="mt-1 block text-sm text-slate-500">{[org.city, org.state].filter(Boolean).join(', ') || 'Location not listed'}</span></div></div><p className="mt-4 line-clamp-3 text-sm leading-6 text-slate-600">{org.description || (org.focusAreas || []).join(', ') || 'Verified Sahai India partner organisation.'}</p><div className="mt-4 flex flex-wrap gap-3">{org.website && <a href={org.website} target="_blank" rel="noreferrer" className="text-sm font-bold text-blue-800 underline">Visit website</a>}{org.contactPhone && <a href={`tel:${org.contactPhone}`} className="text-sm font-bold text-blue-800 underline">Call organisation</a>}</div></article>)}</div>
+              : <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-600">No verified organisations are listed yet. Please check back later.</p>}
+      </div></section>
 
       <section id="impact" className="relative overflow-hidden bg-[#071d43] px-4 py-20 text-white sm:px-6 lg:px-8 lg:py-28"><div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-saffron via-white to-india-green"/><div className="relative mx-auto max-w-7xl"><div className="mx-auto mb-10 max-w-2xl text-center"><p className="mb-3 text-xs font-bold uppercase tracking-[.22em] text-orange-300">Voices of service</p><h2 className="font-serif text-3xl font-bold sm:text-4xl">Together, we help. Together, we grow.</h2><p className="mt-4 text-blue-100">Publicly documented messages on mutual support, participation, and inclusive progress.</p></div><div className="mx-auto grid max-w-5xl gap-6 md:grid-cols-2">{testimonials.map((item) => <article key={item.name} className="overflow-hidden rounded-3xl border border-white/10 bg-white/[.07] shadow-xl"><div className="relative h-52 overflow-hidden"><img src={item.image} alt="" className={`h-full w-full object-cover ${item.imagePosition}`} /><div className="absolute inset-0 bg-gradient-to-t from-[#071d43] via-transparent to-transparent"/></div><div className="p-7 sm:p-8"><div className="mb-3 font-serif text-4xl leading-none text-saffron">“</div><blockquote className="min-h-24 text-lg font-semibold leading-8 text-blue-50">{item.quote}</blockquote><div className="mt-6 border-t border-white/10 pt-5"><p className="font-extrabold">{item.name}</p><p className="mt-1 text-xs text-blue-200">{item.role}</p><a href={item.sourceUrl} target="_blank" rel="noreferrer" className="mt-4 inline-flex text-xs font-bold text-orange-300 hover:text-orange-200">View official source ↗</a></div></div></article>)}</div><p className="mx-auto mt-7 max-w-3xl text-center text-xs leading-5 text-blue-200">These independently sourced public statements express general themes of cooperation and inclusive growth. They do not constitute an endorsement of Sahai India.</p></div></section>
 
