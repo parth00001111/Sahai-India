@@ -6,6 +6,8 @@ import AuthPage from './components/AuthPage.jsx'
 import OrganisationOnboarding from './components/OrganisationOnboarding.jsx'
 import OrganisationDashboard from './components/OrganisationDashboard.jsx'
 import OrganisationStaffDashboard from './components/OrganisationStaffDashboard.jsx'
+import CitizenDashboard from './components/CitizenDashboard.jsx'
+import { signOut } from './services/authApi.js'
 import { getMyOrganisation, getOrganisationInvitation } from './services/organisationApi.js'
 
 const slides = [
@@ -93,6 +95,12 @@ function App() {
   const [showOnboarding, setShowOnboarding] = useState(false)
   const [dashboardOrganisation, setDashboardOrganisation] = useState(() => readSavedOrganisation())
   const [showDashboard, setShowDashboard] = useState(false)
+  const [citizenUser, setCitizenUser] = useState(() => {
+    try {
+      const savedUser = JSON.parse(sessionStorage.getItem('sahai-user'))
+      return savedUser?.userType === 'citizen' ? savedUser : null
+    } catch { return null }
+  })
   const [workspaceError, setWorkspaceError] = useState('')
   const [invitation, setInvitation] = useState(null)
   useEffect(() => { const id = setInterval(() => setSlide((n) => (n + 1) % slides.length), 6500); return () => clearInterval(id) }, [])
@@ -145,11 +153,28 @@ function App() {
     return databaseOrganisation
   }
 
+  const closeCitizenDashboard = async () => {
+    try { await signOut() } catch { /* Clear local account state even if the server is unavailable. */ }
+    sessionStorage.removeItem('sahai-user')
+    setCitizenUser(null)
+  }
+
+  if (citizenUser) return <CitizenDashboard user={citizenUser} onExplore={(section) => {
+    setCitizenUser(null)
+    window.setTimeout(() => document.getElementById(section)?.scrollIntoView({ behavior: 'smooth' }), 0)
+  }} onSignOut={closeCitizenDashboard} />
   if (showDashboard && dashboardOrganisation) return dashboardOrganisation.currentUserRole === 'staff'
     ? <OrganisationStaffDashboard organisation={dashboardOrganisation} onBack={() => setShowDashboard(false)} />
     : <OrganisationDashboard organisation={dashboardOrganisation} onBack={() => setShowDashboard(false)} onRefresh={refreshDashboard} />
   if (showOnboarding) return <OrganisationOnboarding user={onboardingUser} onBack={() => setShowOnboarding(false)} onComplete={(application) => { setDashboardOrganisation(application); setShowOnboarding(false); setShowDashboard(true) }} />
-  if (authMode) return <AuthPage initialMode={authMode} invitation={invitation} onBack={() => { setAuthMode(null); setInvitation(null) }} onOrganisationOnboarding={async (user) => { const opened = await openOnboarding(user); if (opened) { setAuthMode(null); setInvitation(null); window.history.replaceState({}, '', window.location.pathname) } }} />
+  if (authMode) return <AuthPage initialMode={authMode} invitation={invitation} onBack={() => { setAuthMode(null); setInvitation(null) }} onOrganisationOnboarding={async (user) => {
+    await openOnboarding(user)
+    // If loading the workspace fails, leave the success screen so the error
+    // rendered on the homepage is visible and the user can try again.
+    setAuthMode(null)
+    setInvitation(null)
+    window.history.replaceState({}, '', window.location.pathname)
+  }} onCitizenDashboard={(user) => { setCitizenUser(user); setAuthMode(null); setInvitation(null) }} />
 
   return <div className="min-h-screen overflow-x-hidden bg-[#fffdf9] text-ink">
     {workspaceError && <div role="alert" className="fixed inset-x-4 top-4 z-[100] mx-auto flex max-w-xl items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 shadow-xl"><span>{workspaceError}</span><button onClick={() => setWorkspaceError('')} aria-label="Dismiss message" className="text-lg">×</button></div>}

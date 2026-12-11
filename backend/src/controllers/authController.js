@@ -23,7 +23,7 @@ const generateToken = (user) => {
 const cookieOptions = {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
-  sameSite: "lax",
+  sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
   maxAge: 7 * 24 * 60 * 60 * 1000,
 };
 
@@ -33,8 +33,8 @@ export const signup = async (req, res) => {
   if (!result.success) {
     return res.status(400).json({
       success: false,
-      message: "Validation failed",
-      errors: result.error,
+      message: result.error.issues[0]?.message || "Validation failed",
+      errors: result.error.issues,
     });
   }
 
@@ -152,8 +152,8 @@ export const signin = async (req, res) => {
   if (!result.success) {
     return res.status(400).json({
       success: false,
-      message: "Validation failed",
-      errors: result.error,
+      message: result.error.issues[0]?.message || "Validation failed",
+      errors: result.error.issues,
     });
   }
 
@@ -161,6 +161,8 @@ export const signin = async (req, res) => {
   const { password } = result.data;
 
   try {
+    // `email` is unique in the Prisma schema, so use the supported unique lookup.
+    // Prisma Client has no `findOne` method; that call made every login return 500.
     const userExist = await prisma.user.findUnique({
       where: { email },
     });
