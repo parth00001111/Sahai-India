@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
@@ -21,11 +22,16 @@ app.use("/api/v1/organizations/services", serviceRoute);
 app.use("/api/v1/citizen", citizenRoute);
 app.use("/api/v1", orgRoute);
 
-app.get("/", (req, res) => {
-    res.json({
-        msg: "Server is running"
-    })
-})
+app.get("/healthz", (_req, res) => res.json({ status: "ok" }));
+
+if (process.env.SERVE_FRONTEND === "true") {
+    const frontendDir = fileURLToPath(new URL("../frontend/dist/", import.meta.url));
+    app.use("/api", (_req, res) => res.status(404).json({ message: "Unknown API route" }));
+    app.use(express.static(frontendDir));
+    app.get("/{*path}", (_req, res) => res.sendFile("index.html", { root: frontendDir }));
+} else {
+    app.get("/", (_req, res) => res.json({ msg: "Server is running" }));
+}
 
 app.listen(port, (error) => {
     if (error) {
