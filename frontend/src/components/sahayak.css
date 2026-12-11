@@ -1,0 +1,10 @@
+.sahayak-card { display:grid; grid-template-columns:minmax(230px, 0.75fr) minmax(0, 1.4fr); overflow:hidden; background:#fff; border:1px solid #c5dcd7; border-radius:1.65rem; box-shadow:0 12px 36px -22px #204c52; }
+.sahayak-stage { position:relative; isolation:isolate; min-height:270px; overflow:hidden; background:radial-gradient(ellipse at 52% 42%,#ebf9ec 0%,#cfebda 58%,#b3dcca 100%); }
+.sahayak-halo { position:absolute; width:78%; aspect-ratio:1; top:50%; left:50%; transform:translate(-50%,-50%); border-radius:50%; border:1px solid #ffffffaa; box-shadow:0 0 0 20px #ffffff24,0 0 0 40px #ffffff18; }
+.sahayak-shadow { position:absolute; left:29%; width:42%; height:6%; bottom:6%; background:#456b5980; filter:blur(8px); border-radius:50%; }
+.sahayak-model { position:absolute; inset:0; background:url('/sahayak-robot.png') center / contain no-repeat; }
+.sahayak-model:has(canvas) { background-image:none; }
+.sahayak-model canvas { display:block; width:100%; height:100%; }
+.sahayak-chip { border:1px solid #adcfc5; color:#14544c; border-radius:2rem; padding:.45rem .8rem; font-size:.8rem; font-weight:650; }
+.sahayak-chip:hover, .sahayak-chip:focus-visible { background:#e4f4eb; }
+@media (max-width:680px) { .sahayak-card { grid-template-columns:1fr; } .sahayak-stage { min-height:190px; } .sahayak-halo { width:165px; } }
