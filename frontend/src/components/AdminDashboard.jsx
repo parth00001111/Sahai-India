@@ -1,6 +1,6 @@
 import { similarComplaints } from '../services/sahayak.js'
 import ComplaintPhotoLink from './ComplaintPhotoLink.jsx'
-import { useEffect, useState } from 'react'
+import { useEffect, useImperativeHandle, useState } from 'react'
 import logo from '../assets/sahai-india-logo.png'
 import apiClient, { apiErrorMessage } from '../services/apiClient.js'
 import { signOut } from '../services/authApi.js'
@@ -153,8 +153,9 @@ function Directory({ section }) {
   </section>
 }
 
-export default function AdminDashboard() {
+export default function AdminDashboard({ navigationRef }) {
   const [section, setSection] = useState('organizations')
+  useImperativeHandle(navigationRef, () => setSection, [])
   const [error, setError] = useState('')
   async function logout() {
     try {

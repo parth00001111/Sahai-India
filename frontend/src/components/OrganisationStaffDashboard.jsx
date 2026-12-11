@@ -1,5 +1,5 @@
 import ComplaintBoard from './ComplaintBoard.jsx'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useImperativeHandle, useState } from 'react'
 import logo from '../assets/sahai-india-logo.png'
 import {
   completeOrganisationTask,
@@ -87,9 +87,10 @@ function TaskDetail({ task, onUpdated }) {
   </article>
 }
 
-export default function OrganisationStaffDashboard({ organisation, onBack }) {
+export default function OrganisationStaffDashboard({ navigationRef, organisation, onBack }) {
   const [tasks, setTasks] = useState([])
   const [workspace, setWorkspace] = useState('tasks')
+  useImperativeHandle(navigationRef, () => setWorkspace, [])
   const [view, setView] = useState('active')
   const [selectedId, setSelectedId] = useState(null)
   const [loading, setLoading] = useState(true)

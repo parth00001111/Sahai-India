@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useImperativeHandle, useState } from 'react'
 import logo from '../assets/sahai-india-logo.png'
 import { closeCitizenComplaint, createCitizenComplaint, getCitizenDashboard } from '../services/citizenApi.js'
 import { signOut } from '../services/authApi.js'
@@ -185,8 +185,9 @@ function ComplaintForm({ onCreated }) {
   </section>
 }
 
-export default function CitizenDashboard({ user, onExit, initialTab = 'overview' }) {
+export default function CitizenDashboard({ navigationRef, user, onExit, initialTab = 'overview' }) {
   const [active, setActive] = useState(initialTab)
+  useImperativeHandle(navigationRef, () => setActive, [])
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')

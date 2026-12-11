@@ -1,7 +1,7 @@
 import AdminDashboard from './components/AdminDashboard.jsx'
 import { VisitorSahayak } from './components/Sahayak.jsx'
 import ComplaintBoard from './components/ComplaintBoard.jsx'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import logo from './assets/sahai-india-logo.png'
 import modiPoster from './assets/sahai-india-modi-poster.png'
 import yogiPoster from './assets/sahai-india-yogi-poster.png'
@@ -90,6 +90,7 @@ function readSavedOrganisation(user = null) {
 }
 
 function App() {
+  const workspaceNav = useRef(null)
   const [slide, setSlide] = useState(0)
   const [menu, setMenu] = useState(false)
   const [authMode, setAuthMode] = useState(() => new URLSearchParams(window.location.search).has('login') ? 'login' : null)
@@ -161,15 +162,20 @@ function App() {
     return databaseOrganisation
   }
 
-  if (['/admin', '/admin/'].includes(window.location.pathname)) return <AdminDashboard />
-  if (showDashboard && dashboardOrganisation) return dashboardOrganisation.currentUserRole === 'staff'
-    ? <OrganisationStaffDashboard organisation={dashboardOrganisation} onBack={() => setShowDashboard(false)} />
-    : <OrganisationDashboard organisation={dashboardOrganisation} onBack={() => setShowDashboard(false)} onRefresh={refreshDashboard} />
-  if (showCitizenDashboard && citizenUser) return <CitizenDashboard initialTab={fileAfterLogin ? 'file' : 'overview'} user={citizenUser} onExit={() => { setShowCitizenDashboard(false); setCitizenUser(null); setFileAfterLogin(false) }} />
-  if (showOnboarding) return <OrganisationOnboarding user={onboardingUser} onBack={() => setShowOnboarding(false)} onComplete={openTeamWorkspace} />
-  if (authMode) return <AuthPage key={invitation?.token} onJoined={openTeamWorkspace} initialMode={authMode} invitation={invitation} onBack={() => { setAuthMode(null); setInvitation(null); setFileAfterLogin(false) }} onCitizenDashboard={(user) => { setCitizenUser(user); setShowCitizenDashboard(true); setAuthMode(null); setInvitation(null) }} onOrganisationOnboarding={async (user) => { const opened = await openOnboarding(user); if (opened) { setAuthMode(null); setInvitation(null); window.history.replaceState({}, '', window.location.pathname) } }} />
+  function withSahayak(page, workspace = 'visitor') {
+    return <>{page}<VisitorSahayak key={workspace} workspace={workspace} onNavigate={tab => workspaceNav.current?.(tab)}
+      fileComplaint={() => { setFileAfterLogin(true); setAuthMode('login') }} /></>
+  }
 
-  return <div className="min-h-screen overflow-x-hidden bg-[#fffdf9] text-ink">
+  if (['/admin', '/admin/'].includes(window.location.pathname)) return withSahayak(<AdminDashboard navigationRef={workspaceNav} />, 'admin')
+  if (showDashboard && dashboardOrganisation) return withSahayak(dashboardOrganisation.currentUserRole === 'staff'
+    ? <OrganisationStaffDashboard navigationRef={workspaceNav} organisation={dashboardOrganisation} onBack={() => setShowDashboard(false)} />
+    : <OrganisationDashboard navigationRef={workspaceNav} organisation={dashboardOrganisation} onBack={() => setShowDashboard(false)} onRefresh={refreshDashboard} />, dashboardOrganisation.currentUserRole === 'staff' ? 'staff' : 'organisation')
+  if (showCitizenDashboard && citizenUser) return withSahayak(<CitizenDashboard navigationRef={workspaceNav} initialTab={fileAfterLogin ? 'file' : 'overview'} user={citizenUser} onExit={() => { setShowCitizenDashboard(false); setCitizenUser(null); setFileAfterLogin(false) }} />, 'citizen')
+  if (showOnboarding) return withSahayak(<OrganisationOnboarding user={onboardingUser} onBack={() => setShowOnboarding(false)} onComplete={openTeamWorkspace} />, 'onboarding')
+  if (authMode) return withSahayak(<AuthPage key={invitation?.token} onJoined={openTeamWorkspace} initialMode={authMode} invitation={invitation} onBack={() => { setAuthMode(null); setInvitation(null); setFileAfterLogin(false) }} onCitizenDashboard={(user) => { setCitizenUser(user); setShowCitizenDashboard(true); setAuthMode(null); setInvitation(null) }} onOrganisationOnboarding={async (user) => { const opened = await openOnboarding(user); if (opened) { setAuthMode(null); setInvitation(null); window.history.replaceState({}, '', window.location.pathname) } }} />, 'auth')
+
+  return withSahayak(<div className="min-h-screen overflow-x-hidden bg-[#fffdf9] text-ink">
     {workspaceError && <div role="alert" className="fixed inset-x-4 top-4 z-[100] mx-auto flex max-w-xl items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 shadow-xl"><span>{workspaceError}</span><button onClick={() => setWorkspaceError('')} aria-label="Dismiss message" className="text-lg">×</button></div>}
     <div className="h-1.5 bg-gradient-to-r from-saffron via-white to-india-green" />
     <div className="border-b border-slate-200 bg-slate-50 text-[11px] text-slate-600 sm:text-xs"><div className="mx-auto flex max-w-7xl justify-between px-4 py-2 sm:px-6"><span>भारत के लोगों के लिए • For the people of India</span><div className="flex gap-4"><a href="/admin">Admin</a><a href="#main">Skip to content</a><span>हिंदी</span><span className="font-bold text-navy">A+</span></div></div></div>
@@ -184,7 +190,6 @@ function App() {
       {menu && <div className="border-t bg-white px-4 py-4 sm:hidden"><div className="grid gap-2">{['About','Complaints','Organisations','Impact','FAQ'].map(x => <a key={x} href={`#${x.toLowerCase()}`} onClick={() => setMenu(false)} className="rounded-lg px-3 py-2 font-semibold hover:bg-orange-50">{x}</a>)}<div className="mt-2 grid grid-cols-2 gap-3"><button onClick={() => { setMenu(false); setAuthMode('login') }} className="rounded-lg border border-navy bg-white py-2 font-bold text-navy transition-all duration-300 hover:border-transparent hover:bg-gradient-to-r hover:from-orange-100 hover:via-white hover:to-green-100 hover:shadow-md">Log in</button><button onClick={() => { setMenu(false); setAuthMode('signup') }} className="rounded-lg border border-navy bg-navy py-2 font-bold text-white transition-all duration-300 hover:border-orange-200 hover:bg-gradient-to-r hover:from-saffron hover:via-white hover:to-india-green hover:text-navy hover:shadow-md">Sign up</button></div></div></div>}
     </header>
 
-    <VisitorSahayak fileComplaint={() => { setFileAfterLogin(true); setAuthMode('login') }} />
     <main id="main">
       <section id="about" className="bg-slate-50 p-3 sm:p-5 lg:p-7" aria-label="Featured programmes">
         <div className="relative mx-auto min-h-[500px] max-w-[1440px] overflow-hidden rounded-[1.75rem] bg-navy shadow-xl sm:min-h-[560px]">
@@ -211,7 +216,7 @@ function App() {
     </main>
 
     <footer id="connect" className="bg-[#06172f] text-white"><div className="border-b border-white/10 px-4 py-14 sm:px-6 lg:px-8"><div className="mx-auto grid max-w-7xl gap-10 sm:grid-cols-2 lg:grid-cols-4"><div><div className="flex items-center gap-3"><span className="rounded-xl bg-white p-1"><img src={logo} alt="" className="h-14 w-14 object-contain"/></span><span><strong className="block font-serif text-xl">Sahai India</strong><small className="uppercase tracking-[.15em] text-blue-200">Together, we serve</small></span></div><p className="mt-5 text-sm leading-6 text-slate-300">Connecting people, organisations, and essential services to build a more supported India.</p><p className="mt-4 text-xs text-slate-400">Not an official Government of India website unless expressly stated and authorised.</p></div><div><h3 className="font-bold">Explore</h3><div className="mt-5 grid gap-3 text-left text-sm text-slate-300">{['About Sahai India','Find an organisation','Volunteer with us','Partner onboarding','Stories of impact'].map(x => x === 'Partner onboarding' ? <button key={x} type="button" onClick={() => openOnboarding()} className="w-fit hover:text-orange-300">{x}</button> : <a key={x} href="#" className="hover:text-orange-300">{x}</a>)}</div></div><div><h3 className="font-bold">Useful government portals</h3><div className="mt-5 grid gap-3 text-sm text-slate-300">{portals.map(([name,url]) => <a key={name} href={url} target="_blank" rel="noreferrer" className="hover:text-orange-300">{name} ↗</a>)}</div></div><div><h3 className="font-bold">Contact & support</h3><div className="mt-5 grid gap-3 text-sm text-slate-300"><a href="mailto:help@sahaiindia.in">help@sahaiindia.in</a><a href="tel:+911800000000">1800-000-000</a><span>Monday–Saturday, 9 AM–6 PM</span><span>New Delhi, India</span></div><button className="mt-6 rounded-lg bg-saffron px-5 py-3 text-sm font-bold">Get help now</button></div></div></div><div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-6 text-xs text-slate-400 sm:flex-row sm:justify-between"><p>© {new Date().getFullYear()} Sahai India. All rights reserved.</p><div className="flex flex-wrap gap-5"><a href="#">Privacy policy</a><a href="#">Terms of use</a><a href="#">Accessibility</a><a href="#">Sitemap</a></div></div></footer>
-  </div>
+  </div>)
 }
 
 export default App

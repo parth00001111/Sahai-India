@@ -1,7 +1,8 @@
 .sahayak-dock {
   --bot-size: clamp(64px, 9vw, 90px);
+  --dock-bottom: max(12px, env(safe-area-inset-bottom));
   position: fixed; z-index: 60;
-  right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
+  right: max(12px, env(safe-area-inset-right)); bottom: var(--dock-bottom);
 }
 .sahayak-launcher {
   display: block; position: relative; width: var(--bot-size); height: var(--bot-size);
@@ -12,7 +13,7 @@
 .sahayak-chat {
   position: absolute; right: 0; bottom: calc(100% + 8px);
   width: min(365px, calc(100vw - 32px));
-  max-height: calc(100dvh - var(--bot-size) - max(12px, env(safe-area-inset-bottom)) - 24px);
+  max-height: calc(100dvh - var(--bot-size) - var(--dock-bottom) - 24px);
   overflow-y: auto; overscroll-behavior: contain;
   padding: 1rem; background: white; border: 1px solid #c5dcd7;
   border-radius: 20px; box-shadow: 0 12px 40px #14313132;
@@ -26,3 +27,7 @@
 .sahayak-model canvas { display:block; width:100%; height:100%; }
 .sahayak-chip { border:1px solid #adcfc5; color:#14544c; border-radius:2rem; padding:.45rem .8rem; font-size:.8rem; font-weight:650; }
 .sahayak-chip:hover, .sahayak-chip:focus-visible { background:#e4f4eb; }
+
+@media (max-width: 1023px) {
+  .sahayak-dock[data-workspace='citizen'] { --dock-bottom: calc(76px + env(safe-area-inset-bottom)); }
+}

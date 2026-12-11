@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useImperativeHandle, useState } from 'react'
 import logo from '../assets/sahai-india-logo.png'
 import { addOrganisationMember, revokeOrganisationInvitation, updateMyOrganisation } from '../services/organisationApi.js'
 import OrganisationTasksPanel from './OrganisationTasksPanel.jsx'
@@ -166,8 +166,9 @@ function DocumentsPanel({ organisation }) {
   return <section><SectionHeader eyebrow="Verification" title="Documents" description="A concise record of the files submitted with your application." /><div className="mt-7 grid gap-3">{documents.map(([name, url, required]) => <div key={name} className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-navy"><Icon name="documents" /></span><div className="min-w-0 flex-1"><p className="font-bold text-navy">{name}</p><p className="text-xs text-slate-500">{required ? 'Required document' : 'Supporting document'}</p></div>{url ? <a href={url} target="_blank" rel="noreferrer" className="rounded-lg bg-green-50 px-3 py-2 text-xs font-bold text-green-700">View file ↗</a> : <span className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-500">Not submitted</span>}</div>)}</div></section>
 }
 
-export default function OrganisationDashboard({ organisation, onBack, onRefresh }) {
+export default function OrganisationDashboard({ navigationRef, organisation, onBack, onRefresh }) {
   const [active, setActive] = useState('overview')
+  useImperativeHandle(navigationRef, () => setActive, [])
   const [mobileMenu, setMobileMenu] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [refreshMessage, setRefreshMessage] = useState('')

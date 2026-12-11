@@ -26,7 +26,14 @@ function RobotPortrait() {
 
 const prompts = ['How do I file a complaint?', 'Which photo can I use?', 'How do I track progress?']
 
-export function VisitorSahayak({ fileComplaint }) {
+const shortcuts = {
+  citizen: ['File a complaint', 'file'],
+  organisation: ['Open department inbox', 'inbox'],
+  staff: ['Open my tasks', 'tasks'],
+  admin: ['Review complaints', 'complaints'],
+}
+
+export function VisitorSahayak({ fileComplaint, workspace = 'visitor', onNavigate }) {
   const [open, setOpen] = useState(false)
   const launcher = useRef(null)
   const closeButton = useRef(null)
@@ -42,6 +49,7 @@ export function VisitorSahayak({ fileComplaint }) {
     window.addEventListener('keydown', dismiss)
     return () => window.removeEventListener('keydown', dismiss)
   }, [open])
+  const shortcut = shortcuts[workspace]
   const [question, setQuestion] = useState('')
   const [reply, setReply] = useState(null)
   function ask(text) {
@@ -49,7 +57,7 @@ export function VisitorSahayak({ fileComplaint }) {
     setReply({ question: text.trim(), answer: visitorAnswer(text) })
     setQuestion('')
   }
-  return <div id="sahayak" className="sahayak-dock">
+  return <div id="sahayak" className="sahayak-dock" data-workspace={workspace}>
     <button type="button" ref={launcher} className="sahayak-launcher" aria-expanded={open} aria-controls="sahayak-chat"
       aria-label={open ? 'Close Sahai Sahayak' : 'Open Sahai Sahayak'} title="Sahai Sahayak" onClick={() => setOpen(!open)}>
       <RobotPortrait />
@@ -66,7 +74,11 @@ export function VisitorSahayak({ fileComplaint }) {
         <input aria-label="Your question for Sahai Sahayak" className="min-w-0 flex-1 rounded-lg px-2 text-base outline-none" value={question} maxLength={500} placeholder="Ask your question…" onChange={e => setQuestion(e.target.value)} />
         <button className={button} disabled={!question.trim()}>Ask</button>
       </form>
-      <button type="button" className="mt-4 text-sm font-bold text-teal-800 underline underline-offset-4" onClick={fileComplaint}>Sign in to file a complaint →</button>
+      {(shortcut || workspace === 'visitor') && <button type="button" className="mt-4 text-sm font-bold text-teal-800 underline underline-offset-4" onClick={() => {
+        setOpen(false)
+        if (shortcut) { onNavigate(shortcut[1]); launcher.current?.focus() }
+        else fileComplaint()
+      }}>{shortcut?.[0] || 'Sign in to file a complaint'} →</button>}
     </section>
   </div>
 }
