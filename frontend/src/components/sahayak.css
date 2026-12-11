@@ -1,10 +1,28 @@
-.sahayak-card { display:grid; grid-template-columns:minmax(230px, 0.75fr) minmax(0, 1.4fr); overflow:hidden; background:#fff; border:1px solid #c5dcd7; border-radius:1.65rem; box-shadow:0 12px 36px -22px #204c52; }
-.sahayak-stage { position:relative; isolation:isolate; min-height:270px; overflow:hidden; background:radial-gradient(ellipse at 52% 42%,#ebf9ec 0%,#cfebda 58%,#b3dcca 100%); }
-.sahayak-halo { position:absolute; width:78%; aspect-ratio:1; top:50%; left:50%; transform:translate(-50%,-50%); border-radius:50%; border:1px solid #ffffffaa; box-shadow:0 0 0 20px #ffffff24,0 0 0 40px #ffffff18; }
-.sahayak-shadow { position:absolute; left:29%; width:42%; height:6%; bottom:6%; background:#456b5980; filter:blur(8px); border-radius:50%; }
+.sahayak-dock {
+  --bot-size: clamp(64px, 9vw, 90px);
+  position: fixed; z-index: 60;
+  right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
+}
+.sahayak-launcher {
+  display: block; position: relative; width: var(--bot-size); height: var(--bot-size);
+  cursor: pointer; background: transparent; border-radius: 45%;
+  filter: drop-shadow(0 3px 3px #132e4560);
+}
+.sahayak-launcher:focus-visible { outline: 3px solid #008374; outline-offset: 2px; }
+.sahayak-chat {
+  position: absolute; right: 0; bottom: calc(100% + 8px);
+  width: min(365px, calc(100vw - 32px));
+  max-height: calc(100dvh - var(--bot-size) - max(12px, env(safe-area-inset-bottom)) - 24px);
+  overflow-y: auto; overscroll-behavior: contain;
+  padding: 1rem; background: white; border: 1px solid #c5dcd7;
+  border-radius: 20px; box-shadow: 0 12px 40px #14313132;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sahayak-launcher, .sahayak-chat:not([hidden]) { animation: sahayak-appear .25s ease-out; transform-origin: bottom right; }
+  @keyframes sahayak-appear { from { opacity: 0; transform: translateY(6px) scale(.94); } to { opacity: 1; transform: none; } }
+}
 .sahayak-model { position:absolute; inset:0; background:url('/sahayak-robot.png') center / contain no-repeat; }
 .sahayak-model:has(canvas) { background-image:none; }
 .sahayak-model canvas { display:block; width:100%; height:100%; }
 .sahayak-chip { border:1px solid #adcfc5; color:#14544c; border-radius:2rem; padding:.45rem .8rem; font-size:.8rem; font-weight:650; }
 .sahayak-chip:hover, .sahayak-chip:focus-visible { background:#e4f4eb; }
-@media (max-width:680px) { .sahayak-card { grid-template-columns:1fr; } .sahayak-stage { min-height:190px; } .sahayak-halo { width:165px; } }

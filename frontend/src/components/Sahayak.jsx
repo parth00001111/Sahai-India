@@ -21,12 +21,27 @@ function RobotPortrait() {
     observer.observe(element)
     return () => { active = false; observer.disconnect(); dispose?.() }
   }, [])
-  return <div className="sahayak-stage" aria-hidden="true"><div className="sahayak-halo" /><div className="sahayak-shadow" /><div className="sahayak-model" ref={host} /></div>
+  return <span className="sahayak-model" aria-hidden="true" ref={host} />
 }
 
 const prompts = ['How do I file a complaint?', 'Which photo can I use?', 'How do I track progress?']
 
 export function VisitorSahayak({ fileComplaint }) {
+  const [open, setOpen] = useState(false)
+  const launcher = useRef(null)
+  const closeButton = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    closeButton.current?.focus({ preventScroll: true })
+    const dismiss = event => {
+      if (event.key === 'Escape') {
+        setOpen(false)
+        launcher.current?.focus({ preventScroll: true })
+      }
+    }
+    window.addEventListener('keydown', dismiss)
+    return () => window.removeEventListener('keydown', dismiss)
+  }, [open])
   const [question, setQuestion] = useState('')
   const [reply, setReply] = useState(null)
   function ask(text) {
@@ -34,10 +49,16 @@ export function VisitorSahayak({ fileComplaint }) {
     setReply({ question: text.trim(), answer: visitorAnswer(text) })
     setQuestion('')
   }
-  return <section id="sahayak" aria-labelledby="sahayak-heading" className="sahayak-card scroll-mt-24">
-    <RobotPortrait />
-    <div className="min-w-0 self-center px-5 py-6 sm:p-8 lg:p-10">
-      <h2 id="sahayak-heading" className="text-3xl font-extrabold tracking-tight text-navy sm:text-4xl">Ask Sahai Sahayak</h2>
+  return <div id="sahayak" className="sahayak-dock">
+    <button type="button" ref={launcher} className="sahayak-launcher" aria-expanded={open} aria-controls="sahayak-chat"
+      aria-label={open ? 'Close Sahai Sahayak' : 'Open Sahai Sahayak'} title="Sahai Sahayak" onClick={() => setOpen(!open)}>
+      <RobotPortrait />
+    </button>
+    <section hidden={!open} id="sahayak-chat" className="sahayak-chat" aria-labelledby="sahayak-heading">
+      <header className="flex items-center justify-between gap-2">
+        <h2 id="sahayak-heading" className="text-xl font-extrabold text-navy">Ask Sahai Sahayak</h2>
+        <button ref={closeButton} type="button" aria-label="Close chat" className="h-10 w-10 rounded-full text-xl hover:bg-slate-100" onClick={() => { setOpen(false); launcher.current?.focus() }}>×</button>
+      </header>
       <p className="mt-2 text-sm leading-6 text-slate-600">Get help filing a complaint, choosing photo proof, or following your report.</p>
       <div className="my-4 flex flex-wrap gap-2">{prompts.map(prompt => <button className="sahayak-chip" type="button" key={prompt} onClick={() => ask(prompt)}>{prompt}</button>)}</div>
       <div aria-live="polite">{reply && <div className="mb-4 rounded-xl border-l-4 border-teal-600 bg-teal-50 px-4 py-3 text-sm leading-6 text-slate-800"><strong>{reply.question}</strong><p>{reply.answer}</p></div>}</div>
@@ -46,8 +67,8 @@ export function VisitorSahayak({ fileComplaint }) {
         <button className={button} disabled={!question.trim()}>Ask</button>
       </form>
       <button type="button" className="mt-4 text-sm font-bold text-teal-800 underline underline-offset-4" onClick={fileComplaint}>Sign in to file a complaint →</button>
-    </div>
-  </section>
+    </section>
+  </div>
 }
 
 export function DraftSahayak({ form, labels, apply }) {
