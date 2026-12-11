@@ -1,3 +1,4 @@
+import { detailQuestion } from '../services/sahayak.js'
 import { useRef, useState } from 'react'
 import apiClient, { apiErrorMessage } from '../services/apiClient.js'
 
@@ -35,6 +36,7 @@ export function InboxActions({ item, organisation, refresh }) {
   const [question, setQuestion] = useState('')
   const requestId = useRef(null)
   const [asking, setAsking] = useState(false)
+  const [taskDescription, setTaskDescription] = useState('')
   const [selected, setSelected] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -55,6 +57,11 @@ export function InboxActions({ item, organisation, refresh }) {
     finally { setBusy(false) }
   }
   return <div className="mt-4 space-y-3 border-t border-slate-200 pt-3">
+    <details className="rounded-xl bg-teal-50 p-3 text-sm"><summary className="cursor-pointer font-bold text-teal-900">Sahai Sahayak · Investigation brief</summary>
+      <p className="mt-2">{item.reference} · {item.district} · {item.status}</p>
+      <p className="my-2">{item.description?.split(/(?<=[.!?।])\s/)[0]?.slice(0, 320) || item.title}</p>
+      {open && <button type="button" className={button} onClick={() => { setQuestion(detailQuestion(item.description || item.title)); requestId.current = null; setAsking(true) }}>Draft a follow-up question</button>}
+    </details>
     {item.accepted && <p className="text-xs font-bold text-green-800">Accepted by your organisation</p>}
     {item.questions?.map(q => <div key={q.id} className="rounded-lg bg-slate-50 p-3 text-sm">
       <p className="whitespace-pre-wrap"><strong>Question</strong> · {q.question}</p>
@@ -72,8 +79,10 @@ export function InboxActions({ item, organisation, refresh }) {
     }}><label className="block text-xs font-semibold">Private question for the citizen<textarea className={field} required maxLength={2000} rows="2" value={question} onChange={e => { setQuestion(e.target.value); requestId.current = null }} /></label>
       <button className={button} disabled={busy || !question.trim()}>Send question</button></form>}
     {open && admin && item.accepted && <fieldset disabled={busy}><legend className="text-sm font-bold">Assign investigation team</legend>
+      <button type="button" className={button} onClick={() => setTaskDescription('Visit the reported location in '+item.district+' for '+item.reference+'. Investigate “'+item.title+'”, record findings and update the complaint.')}>Suggest task description</button>
+      {taskDescription && <label className="block text-sm">Task description<textarea className={field} maxLength={2000} value={taskDescription} onChange={e => setTaskDescription(e.target.value)} /></label>}
       {staff.map(member => <label key={member.user.id} className="my-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={selected.includes(member.user.id)} onChange={e => setSelected(e.target.checked ? [...selected, member.user.id] : selected.filter(id => id !== member.user.id))} />{member.user.profile?.fullName || member.user.email}</label>)}
-      {staff.length ? <button type="button" className={button} disabled={!selected.length} onClick={() => submit('assign', { staffIds: selected })}>Assign selected staff</button>
+      {staff.length ? <button type="button" className={button} disabled={!selected.length} onClick={() => submit('assign', { staffIds: selected, description: taskDescription.trim() || undefined })}>Assign selected staff</button>
         : <p className="text-sm text-slate-600">{assigned.length ? 'All available staff have been assigned.' : 'Add a staff member in Team to assign this complaint.'}</p>}
     </fieldset>}
     {notice && <p role="status" className="text-sm text-green-800">{notice}</p>}

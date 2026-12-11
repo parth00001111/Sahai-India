@@ -1,3 +1,4 @@
+import { similarComplaints } from '../services/sahayak.js'
 import ComplaintPhotoLink from './ComplaintPhotoLink.jsx'
 import { useEffect, useState } from 'react'
 import logo from '../assets/sahai-india-logo.png'
@@ -64,6 +65,12 @@ function RecordDetails({ section, item, save, busy }) {
   return <Details fields={[['Name', item.profile?.fullName], ['Email', item.email], ['Account type', readable(item.userType)], ['Joined', date(item.createdAt)]]} />
 }
 
+function DuplicateReview({ items }) {
+  const pairs = similarComplaints(items)
+  if (!pairs.length) return <p className="mt-2">No similar titles found in the same category and PIN on this page.</p>
+  return <ul className="mt-2 space-y-2">{pairs.map(([a,b]) => <li key={a.id+b.id}>{a.reference} · {a.title} / {b.reference} · {b.title} (PIN {a.pincode})</li>)}</ul>
+}
+
 function Directory({ section }) {
   const config = sections[section]
   const [status, setStatus] = useState(section === 'organizations' ? 'pending' : '')
@@ -128,6 +135,8 @@ function Directory({ section }) {
       {error && <p role="alert" className="mt-4 text-red-700">{error}</p>}
       {!result && !error && <p role="status" className="mt-6 text-slate-600">Loading records…</p>}
       {result && <><p className="my-4 text-sm text-slate-600">{result.total} matching {result.total === 1 ? 'record' : 'records'}</p>
+        {section === 'complaints' && <details className="mb-4 rounded-xl bg-teal-50 p-4 text-sm"><summary className="cursor-pointer font-bold">Sahai Sahayak · Check for possible duplicates on this page</summary>
+          <DuplicateReview items={result.items} /></details>}
         {!result.items.length && <p className="rounded-xl border bg-white p-5">No records match these filters.</p>}
         <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">{result.items.map(item => {
           const label = item.name || item.title || item.reference || item.email || item.id

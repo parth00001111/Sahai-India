@@ -1,4 +1,5 @@
 import AdminDashboard from './components/AdminDashboard.jsx'
+import { VisitorSahayak } from './components/Sahayak.jsx'
 import ComplaintBoard from './components/ComplaintBoard.jsx'
 import { useEffect, useState } from 'react'
 import logo from './assets/sahai-india-logo.png'
@@ -97,6 +98,7 @@ function App() {
   const [dashboardOrganisation, setDashboardOrganisation] = useState(() => readSavedOrganisation())
   const [showDashboard, setShowDashboard] = useState(false)
   const [citizenUser, setCitizenUser] = useState(null)
+  const [fileAfterLogin, setFileAfterLogin] = useState(false)
   const [showCitizenDashboard, setShowCitizenDashboard] = useState(false)
   const [workspaceError, setWorkspaceError] = useState('')
   const [invitation, setInvitation] = useState(null)
@@ -163,9 +165,9 @@ function App() {
   if (showDashboard && dashboardOrganisation) return dashboardOrganisation.currentUserRole === 'staff'
     ? <OrganisationStaffDashboard organisation={dashboardOrganisation} onBack={() => setShowDashboard(false)} />
     : <OrganisationDashboard organisation={dashboardOrganisation} onBack={() => setShowDashboard(false)} onRefresh={refreshDashboard} />
-  if (showCitizenDashboard && citizenUser) return <CitizenDashboard user={citizenUser} onExit={() => { setShowCitizenDashboard(false); setCitizenUser(null) }} />
+  if (showCitizenDashboard && citizenUser) return <CitizenDashboard initialTab={fileAfterLogin ? 'file' : 'overview'} user={citizenUser} onExit={() => { setShowCitizenDashboard(false); setCitizenUser(null); setFileAfterLogin(false) }} />
   if (showOnboarding) return <OrganisationOnboarding user={onboardingUser} onBack={() => setShowOnboarding(false)} onComplete={openTeamWorkspace} />
-  if (authMode) return <AuthPage key={invitation?.token} onJoined={openTeamWorkspace} initialMode={authMode} invitation={invitation} onBack={() => { setAuthMode(null); setInvitation(null) }} onCitizenDashboard={(user) => { setCitizenUser(user); setShowCitizenDashboard(true); setAuthMode(null); setInvitation(null) }} onOrganisationOnboarding={async (user) => { const opened = await openOnboarding(user); if (opened) { setAuthMode(null); setInvitation(null); window.history.replaceState({}, '', window.location.pathname) } }} />
+  if (authMode) return <AuthPage key={invitation?.token} onJoined={openTeamWorkspace} initialMode={authMode} invitation={invitation} onBack={() => { setAuthMode(null); setInvitation(null); setFileAfterLogin(false) }} onCitizenDashboard={(user) => { setCitizenUser(user); setShowCitizenDashboard(true); setAuthMode(null); setInvitation(null) }} onOrganisationOnboarding={async (user) => { const opened = await openOnboarding(user); if (opened) { setAuthMode(null); setInvitation(null); window.history.replaceState({}, '', window.location.pathname) } }} />
 
   return <div className="min-h-screen overflow-x-hidden bg-[#fffdf9] text-ink">
     {workspaceError && <div role="alert" className="fixed inset-x-4 top-4 z-[100] mx-auto flex max-w-xl items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 shadow-xl"><span>{workspaceError}</span><button onClick={() => setWorkspaceError('')} aria-label="Dismiss message" className="text-lg">×</button></div>}
@@ -199,7 +201,7 @@ function App() {
         </div>
       </section>
 
-      <section id="complaints" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-12 sm:px-6"><ComplaintBoard featured /></section>
+      <section id="complaints" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-12 sm:px-6"><ComplaintBoard featured /><div className="mt-6"><VisitorSahayak fileComplaint={() => { setFileAfterLogin(true); setAuthMode('login') }} /></div></section>
       <section id="organisations" className="bg-white px-4 py-20 sm:px-6 lg:px-8 lg:py-28"><div className="mx-auto max-w-7xl"><Heading label="Our network" title="Help, powered by partnership" text="Explore NGOs, civil-society groups, and public-service organisations working together for people across India."/><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{organisations.map(([initials,name,detail,color]) => <a key={name} href="#connect" className="group flex items-center gap-4 rounded-2xl border border-slate-200 p-5 shadow-sm transition hover:-translate-y-1 hover:border-orange-200 hover:shadow-lg"><span className={`grid h-14 w-14 shrink-0 place-items-center rounded-xl text-sm font-extrabold ${color}`}>{initials}</span><span className="flex-1"><strong className="block text-navy">{name}</strong><span className="mt-1 block text-sm text-slate-500">{detail}</span></span><span className="text-xl text-slate-300 group-hover:text-saffron">→</span></a>)}</div><div className="mt-8 text-center"><button className="rounded-lg border border-slate-300 px-6 py-3 text-sm font-bold text-navy hover:border-navy hover:bg-blue-50">View all organisations</button></div></div></section>
 
       <section id="impact" className="relative overflow-hidden bg-[#071d43] px-4 py-20 text-white sm:px-6 lg:px-8 lg:py-28"><div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-saffron via-white to-india-green"/><div className="relative mx-auto max-w-7xl"><div className="mx-auto mb-10 max-w-2xl text-center"><p className="mb-3 text-xs font-bold uppercase tracking-[.22em] text-orange-300">Voices of service</p><h2 className="font-serif text-3xl font-bold sm:text-4xl">Together, we help. Together, we grow.</h2><p className="mt-4 text-blue-100">Publicly documented messages on mutual support, participation, and inclusive progress.</p></div><div className="mx-auto grid max-w-5xl gap-6 md:grid-cols-2">{testimonials.map((item) => <article key={item.name} className="overflow-hidden rounded-3xl border border-white/10 bg-white/[.07] shadow-xl"><div className="relative h-52 overflow-hidden"><img src={item.image} alt="" className={`h-full w-full object-cover ${item.imagePosition}`} /><div className="absolute inset-0 bg-gradient-to-t from-[#071d43] via-transparent to-transparent"/></div><div className="p-7 sm:p-8"><div className="mb-3 font-serif text-4xl leading-none text-saffron">“</div><blockquote className="min-h-24 text-lg font-semibold leading-8 text-blue-50">{item.quote}</blockquote><div className="mt-6 border-t border-white/10 pt-5"><p className="font-extrabold">{item.name}</p><p className="mt-1 text-xs text-blue-200">{item.role}</p><a href={item.sourceUrl} target="_blank" rel="noreferrer" className="mt-4 inline-flex text-xs font-bold text-orange-300 hover:text-orange-200">View official source ↗</a></div></div></article>)}</div><p className="mx-auto mt-7 max-w-3xl text-center text-xs leading-5 text-blue-200">These independently sourced public statements express general themes of cooperation and inclusive growth. They do not constitute an endorsement of Sahai India.</p></div></section>

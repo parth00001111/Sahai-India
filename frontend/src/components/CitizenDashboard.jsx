@@ -3,6 +3,8 @@ import logo from '../assets/sahai-india-logo.png'
 import { closeCitizenComplaint, createCitizenComplaint, getCitizenDashboard } from '../services/citizenApi.js'
 import { signOut } from '../services/authApi.js'
 import { CitizenQuestion } from './ComplaintFollowUp.jsx'
+import { DraftSahayak } from './Sahayak.jsx'
+import { complaintUpdate } from '../services/sahayak.js'
 import ComplaintBoard from './ComplaintBoard.jsx'
 import ProofPhotoPicker from './ProofPhotoPicker.jsx'
 import { proofPinDistance } from '../services/proofPhoto.js'
@@ -74,6 +76,7 @@ function ComplaintCard({ complaint, onClose, closing = false }) {
       <p className="sm:col-span-2"><strong className="text-slate-700">Routed to:</strong> <span className="text-slate-500">{complaint.routedDepartment || 'Routing pending'}{complaint.jurisdiction ? ` · ${complaint.jurisdiction}` : ''}</span></p>
       {complaint.address && <p className="sm:col-span-2"><strong className="text-slate-700">Location:</strong> <span className="text-slate-500">{[complaint.address, complaint.city, complaint.pincode].filter(Boolean).join(', ')}</span></p>}
     </div>
+    <details className="mt-4 rounded-xl bg-teal-50 p-3 text-sm"><summary className="cursor-pointer font-bold text-teal-900">Ask Sahayak · What happened to my complaint?</summary><p className="mt-2">{complaintUpdate(complaint)}</p></details>
     <ComplaintPhotoLink report={complaint} workspace="citizen" />
     {complaint.acceptedOrg && <p className="mt-3 text-sm font-bold text-green-800">Accepted by {complaint.acceptedOrg.name}</p>}
     {complaint.questions?.map(question => <CitizenQuestion key={question.id} reportId={complaint.id} question={question} canReply={!['closed', 'resolved'].includes(complaint.status) && (!complaint.acceptedOrg || complaint.acceptedOrg.id === question.organization.id)} />)}
@@ -169,6 +172,7 @@ function ComplaintForm({ onCreated }) {
         <label><span className="mb-2 block text-sm font-bold text-slate-700">Urgency *</span><select required name="severity" value={form.severity} onChange={change} className={inputClass}><option value="low">Low — minor inconvenience</option><option value="medium">Medium — affects several people</option><option value="high">High — serious community impact</option><option value="critical">Critical — immediate risk</option></select></label>
         <label className="sm:col-span-2"><span className="mb-2 block text-sm font-bold text-slate-700">Short title *</span><input required name="title" minLength="2" maxLength="140" value={form.title} onChange={change} placeholder="Overflowing waste near the main market" className={inputClass} /></label>
         <label className="sm:col-span-2"><span className="mb-2 flex justify-between text-sm font-bold text-slate-700"><span>What is happening? *</span><span className="text-xs font-medium text-slate-400">{form.description.length}/3000</span></span><textarea required name="description" minLength="2" maxLength="3000" rows="5" value={form.description} onChange={change} placeholder="Explain when the problem started, who is affected, and any immediate risk." className={inputClass} /></label>
+        <DraftSahayak key={JSON.stringify([form.description, form.category])} form={form} labels={categoryLabel} apply={changes => setForm(current => ({ ...current, ...changes }))} />
         <label className="sm:col-span-2 text-sm text-slate-700"><input type="checkbox" checked={form.publishTitle} onChange={(event) => setForm({ ...form, publishTitle: event.target.checked })} /> Include my title on the public complaints board</label>
         <p className="sm:col-span-2 text-sm text-slate-600">Everyone can see your complaint category, PIN code, district, reference and status. Matching verified organisations can read the title and description. The investigating team receives the work address and map location. Leave personal details out of a public title.</p>
         <ProofPhotoPicker photo={photo} distance={distance} disabled={saving} requiredError={proofError} onChange={next => { setPhoto(next); setProofError(''); setError('') }} />
@@ -181,8 +185,8 @@ function ComplaintForm({ onCreated }) {
   </section>
 }
 
-export default function CitizenDashboard({ user, onExit }) {
-  const [active, setActive] = useState('overview')
+export default function CitizenDashboard({ user, onExit, initialTab = 'overview' }) {
+  const [active, setActive] = useState(initialTab)
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')

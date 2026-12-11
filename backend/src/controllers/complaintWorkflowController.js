@@ -4,7 +4,7 @@ import { routedToOrg } from "../services/departmentInbox.js";
 
 const message = z.string().trim().min(1).max(2000);
 const questionBody = z.object({ question: message, requestId: z.uuid() });
-const assignmentBody = z.object({ staffIds: z.array(z.uuid()).min(1).max(50) });
+const assignmentBody = z.object({ staffIds: z.array(z.uuid()).min(1).max(50), description: message.optional() });
 
 function fail(status, text) {
   throw Object.assign(new Error(text), { statusCode: status });
@@ -65,7 +65,7 @@ export const assignComplaint = departmentAction(true, async (tx, report, member,
   await tx.orgTask.createMany({
     data: ids.map(assignedToId => ({
       reportId: report.id, orgId: member.orgId, assignedToId, createdById: req.user.userId,
-      title: report.title || report.publicTitle, description: report.rawText, complaintReference: report.reference,
+      title: report.title || report.publicTitle, description: result.data.description || report.rawText, complaintReference: report.reference,
       complaintCategory: report.category, routedDepartment: report.routedDepartment,
       priority: report.severity === "critical" ? "urgent" : report.severity,
       area: report.postOffice || report.district || report.pincode, address: report.address || report.pincode,
