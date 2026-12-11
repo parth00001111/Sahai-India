@@ -31,12 +31,13 @@ const databaseUnavailable = (error) => {
   const details = [error?.message, error?.cause?.message].filter(Boolean).join(" ");
   return error?.code === "P1001"
     || error?.code === "XX000"
+    || /authentication query failed: connection to database not available/i.test(details)
     || /ENOTFOUND|tenant\/user .* not found|can't reach database/i.test(details);
 };
 
 const databaseUnavailableResponse = (res) => res.status(503).json({
   success: false,
-  message: "Login is temporarily unavailable because the database connection is not configured. Please contact the administrator.",
+  message: "Account access is temporarily unavailable. Please try again shortly.",
 });
 
 export const signup = async (req, res) => {
