@@ -6,7 +6,7 @@
   "scripts": {
     "test": "node --test",
     "start": "node index.js",
-    "dev": "prisma generate && nodemon index.js",
+    "dev": "prisma generate && nodemon --legacy-watch --watch index.js --watch PrismaClient.js --watch src --delay 1 index.js",
     "prisma:validate": "prisma validate",
     "prisma:generate": "prisma generate",
     "prisma:migrate:deploy": "prisma migrate deploy",
